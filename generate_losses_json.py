@@ -52,9 +52,39 @@ for row_idx in range(2, ws.max_row + 1):
     subcat_str = str(subcat_val).strip() if subcat_val else "Others"
 
     rem_str = str(remarks_val).lower() if remarks_val else ""
-    if "water loaded" in rem_str or "water loading" in rem_str:
+
+    # Priority 1: Check for Instrumentation (highest priority - even if leakage is mentioned)
+    if any(keyword in rem_str for keyword in ["ssv", "sssv", "ssv/sssv"]):
+        cat_str = "Instrumentation"
+        subcat_str = "SSV/SSSV"
+    # Priority 2: Check for water loading
+    elif "water loaded" in rem_str or "water loading" in rem_str:
         cat_str = "Process"
         subcat_str = "Well issue"
+    # Priority 3: Check for other Process sub-categories if already in Process category
+    elif cat_str == "Process":
+        # Backpressure
+        if "backpressure" in rem_str or "back pressure" in rem_str:
+            subcat_str = "Backpressure"
+        # Well under rig
+        elif "handover to rig" in rem_str or subcat_str.lower() == "well under rig":
+            subcat_str = "Well Under Rig"
+        # Well Issue
+        elif any(keyword in rem_str for keyword in [
+            "decline in production", "oil rate decline", "production decline",
+            "ceased to flow", "well closed intermittently", "profil modification job",
+            "well temperature down", "low temperature", "well ceased", "temperature down",
+            "hole proved", "tubing annulus communication", "tac", "ctc",
+            "casing-tubing communication", "fish located", "fish", "increase in water cut",
+            "suboptimal temperature", "decline in liq production", "base instruction"
+        ]):
+            subcat_str = "Well issue"
+        # PGC/TG/MIP NA
+        elif any(keyword in rem_str for keyword in ["gtc unavailibility", "tg "]) or "pgc" in rem_str or "mip" in rem_str:
+            subcat_str = "PGC/TG/MIP NA"
+        # Stimulation
+        elif "storm choke" in rem_str or subcat_str.lower() == "stimulation":
+            subcat_str = "Stimulation"
 
     # Only add to complexes if it's not "MH Total" (which is a summary row)
     if complex_str != "MH Total":
