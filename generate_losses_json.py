@@ -56,7 +56,9 @@ for row_idx in range(2, ws.max_row + 1):
         cat_str = "Process"
         subcat_str = "Well issue"
 
-    complexes.add(complex_str)
+    # Only add to complexes if it's not "MH Total" (which is a summary row)
+    if complex_str != "MH Total":
+        complexes.add(complex_str)
     categories.add(cat_str)
     sub_categories.add(subcat_str)
 

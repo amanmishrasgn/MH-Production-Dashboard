@@ -548,7 +548,7 @@
     <div class="filters">
       <div class="prod-date-wrap">
         <label>Production Date:
-          <input type="date" class="date-input" id="prodDate" value="2026-11-23" onchange="onProdDateChange()">
+          <input type="date" class="date-input" id="prodDate" value="" onchange="onProdDateChange()">
         </label>
       </div>
       <label style="font-size: 10px; color: var(--text-muted);">From:
@@ -3441,7 +3441,13 @@ async function loadGains() {
 
 window.addEventListener('DOMContentLoaded', async () => {
   updateProductionDateLabels();
-  const defaultDate = '2026-11-26';
+
+  // Calculate yesterday's date (one day before current date)
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const defaultDate = yesterday.toISOString().split('T')[0];
+
   const startDate = '2026-04-01';
 
   const startEl = document.getElementById('start');
