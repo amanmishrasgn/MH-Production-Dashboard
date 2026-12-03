@@ -71,7 +71,7 @@ for row_idx in range(2, ws.max_row + 1):
             subcat_str = "Well Under Rig"
         # Well Issue
         elif any(keyword in rem_str for keyword in [
-            "decline in production", "oil rate decline", "production decline",
+            "decline in production", "oil rate decline", "production decline", "decline in rate",
             "ceased to flow", "well closed intermittently", "profil modification job",
             "well temperature down", "low temperature", "well ceased", "temperature down",
             "hole proved", "tubing annulus communication", "tac", "ctc",

@@ -693,6 +693,16 @@ def extract_values(text):
                 except ValueError:
                     pass
 
+    # Special case: "Oil drop" pattern - treat as oil loss
+    # (e.g. "N22#1: Oil drop 127 bbls")
+    if "oil_loss" not in out or out.get("oil_loss") is None:
+        m = re.search(r"[Oo]il\s*[Dd]rop\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)", text, re.IGNORECASE)
+        if m:
+            try:
+                out["oil_loss"] = float(m.group(1).replace(",", ""))
+            except ValueError:
+                pass
+
     # Standalone Gas loss pattern with unit handling (MMSCMD vs SCMD)
     # Must be handled separately after combined oil+gas patterns to avoid conflicts
     if "gas_loss" not in out or out.get("gas_loss") is None:
@@ -3667,6 +3677,9 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
         "Electrical": [
             "electrical", "cable",
         ],
+        "Instrumentation": [
+            "ssv", "sssv", "ssv/sssv",
+        ],
         "Process": [
             "mlp", "gas lift", "gip", "avoid flare", "reduce flare", "reduce flaring",
             "well closed", "wells closed", "well opened", "wells opened",
@@ -3696,12 +3709,15 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             "fsd", "psd", "esd", "platform shut down", "platform shutdown", "total shutdown",
         ],
     }
-    CATEGORY_ORDER = ["Planned", "FSD/PSD/ESD", "Mechanical", "Electrical", "Leakages", "Process"]
+    CATEGORY_ORDER = ["Instrumentation", "Planned", "FSD/PSD/ESD", "Mechanical", "Electrical", "Leakages", "Process"]
 
     def fn_categorize(text):
         if not text:
             return "Uncategorized"
         tl = text.lower()
+        # Priority 1: Check for Instrumentation (highest priority - even if leakage is mentioned)
+        if "ssv" in tl or "sssv" in tl:
+            return "Instrumentation"
         if "mtpbp shutdown" in tl or "planned shutdown" in tl or (("shutdown" in tl or "gg wash" in tl) and not any(k in tl for k in ["trip", "tripped", "fsd", "psd", "esd", "leak", "leakage"])):
             return "Planned"
         if "leak" in tl or "leakage" in tl or "leakages" in tl or "subsea leakage" in tl or "gas bubbles" in tl:
@@ -3723,14 +3739,17 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
 
     def assign_sub_category(cat, text):
         if not text:
-            return "Others" if cat == "Mechanical" else ("Surface" if cat == "Leakages" else "")
+            return "Others" if cat == "Mechanical" else ("Surface" if cat == "Leakages" else ("SSV/SSSV" if cat == "Instrumentation" else ""))
         tl = text.lower()
-        if cat == "Mechanical":
+        if cat == "Instrumentation":
+            # All Instrumentation records go to SSV/SSSV sub-category
+            return "SSV/SSSV"
+        elif cat == "Mechanical":
             # PGC/TG/MIP tripping: for trip/tripped/tripping related issues
             if any(kw in tl for kw in ["tripping", "tripped", "trip"]):
                 return "PGC/TG/MIP tripping"
-            # PGC/TG/MIP NA: Unit stopped, unavailable, under maintenance, etc.
-            if any(kw in tl for kw in ["unit stopped", "unit unavail", "unit not avail", "u/m", "under maintenance", "undermaintenance", "under-maintenance", "not available"]):
+            # PGC/TG/MIP NA: Unit stopped, unavailable, under maintenance, etc. + added keywords
+            if any(kw in tl for kw in ["unit stopped", "unit unavail", "unit not avail", "u/m", "under maintenance", "undermaintenance", "under-maintenance", "not available", "gtc unavailibility", "tg "]):
                 return "PGC/TG/MIP NA"
             return "Others"
         elif cat == "Process":
@@ -3739,21 +3758,28 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             if "hp pump p-7115" in tl:
                 return "Others"
 
+            # Backpressure - new sub-category
+            if "backpressure" in tl or "back pressure" in tl or "back-pressure" in tl:
+                return "Backpressure"
+
             # PGC/TG/MIP NA: For multi-well/strings flowing closed remarks (e.g., "212 (out of 247) strings flowing...")
             if "out of" in tl and ("strings flowing" in tl or "strings closed" in tl or "strings opened" in tl):
                 return "PGC/TG/MIP NA"
             if "strings flowing" in tl and "high gor" in tl:
                 return "PGC/TG/MIP NA"
 
-            if any(kw in tl for kw in ["wire line job", "wireline", "stimulation job", "stimulation", "maj job", "solvent job", "solvent treatment", "dpras", "glv", "cv", "hole probe", "emg hang", "acid job", "acid-spot", "acid spot"]):
+            # Stimulation - added 'storm choke'
+            if any(kw in tl for kw in ["wire line job", "wireline", "stimulation job", "stimulation", "maj job", "solvent job", "solvent treatment", "dpras", "glv", "cv", "hole probe", "emg hang", "acid job", "acid-spot", "acid spot", "storm choke"]):
                 return "Stimulation"
-            if any(kw in tl for kw in ["no flow", "well found cold", "found cold", "drop in liquid rate", "decrease in liquid rate", "oil production", "increase in w/c", "inc in w/c", "increase in watercut", "watercut", "w/c", "well closed", "wells closed", "well opened", "wells opened", "suboptimal parameter", "low pneumatic"]):
+            # Well issue - enhanced keywords
+            if any(kw in tl for kw in ["no flow", "well found cold", "found cold", "drop in liquid rate", "decrease in liquid rate", "oil production", "increase in w/c", "inc in w/c", "increase in watercut", "watercut", "w/c", "well closed", "wells closed", "well opened", "wells opened", "suboptimal parameter", "low pneumatic", "decline in production", "oil rate decline", "production decline", "decline in rate", "ceased to flow", "well closed intermittently", "profil modification job", "well temperature down", "low temperature", "well ceased", "temperature down", "hole proved", "tubing annulus communication", "tac", "ctc", "casing-tubing communication", "fish located", "fish", "increase in water cut", "suboptimal temperature", "decline in liq production", "base instruction"]):
                 return "Well issue"
             if any(kw in tl for kw in ["mlp", "mpl", "constraint of pumping", "constraint in pumping", "pumping constraint", "pressure upto", "increase in pressure", "ih: wf cargo"]):
                 return "MLP Issue"
             if any(kw in tl for kw in ["gas lift", "gip", "gl network", "gas-lift normalization", "gas-lift normalisation"]):
                 return "Gas Lift constraints"
-            if any(kw in tl for kw in ["well handed over", "well under rig"]):
+            # Well Under Rig - added 'handover to rig'
+            if any(kw in tl for kw in ["well handed over", "well under rig", "handover to rig"]):
                 return "Well Under Rig"
             if any(kw in tl for kw in ["avoid flare", "reduce flare", "flare", "flaring"]):
                 return "Flare constraints"
