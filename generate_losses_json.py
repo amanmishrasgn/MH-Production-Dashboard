@@ -57,11 +57,20 @@ for row_idx in range(2, ws.max_row + 1):
     if any(keyword in rem_str for keyword in ["ssv", "sssv", "ssv/sssv"]):
         cat_str = "Instrumentation"
         subcat_str = "SSV/SSSV"
-    # Priority 2: Check for water loading
+    # Priority 2: Fix incorrect leakage categorization when "no leakage" is mentioned
+    elif cat_str == "Leakages" and ("no leak" in rem_str or "no leakage" in rem_str):
+        # This is not actually a leakage - recategorize based on content
+        if "trip" in rem_str or "tripped" in rem_str or "tripping" in rem_str or "pgc" in rem_str:
+            cat_str = "Mechanical"
+            subcat_str = "PGC/TG/MIP tripping"
+        else:
+            cat_str = "Mechanical"
+            subcat_str = "Others"
+    # Priority 3: Check for water loading
     elif "water loaded" in rem_str or "water loading" in rem_str:
         cat_str = "Process"
         subcat_str = "Well issue"
-    # Priority 3: Check for other Process sub-categories if already in Process category
+    # Priority 4: Check for other Process sub-categories if already in Process category
     elif cat_str == "Process":
         # Backpressure
         if "backpressure" in rem_str or "back pressure" in rem_str:

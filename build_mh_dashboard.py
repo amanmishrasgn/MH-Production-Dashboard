@@ -425,8 +425,9 @@ def parse_row_platform_header(v0):
                 norm_p = normalize_platform(prefix)
             return True, norm_p, rest
 
-    # Fallback: standalone header ending with colon (e.g., "BHS :")
-    if v.endswith(":") and len(v) <= 30 and not re.match(r"^\d", v):
+    # Fallback: standalone header ending with colon (e.g., "BHS :") or exact platform name without colon (e.g., "MHN", "BHS")
+    v_upper_clean = re.sub(r"\s+", " ", v.upper())
+    if (v.endswith(":") or v_upper_clean in PLATFORM_NORMALIZE or v_upper_clean in HEADER_PREFIXES) and len(v) <= 30 and not re.match(r"^\d", v):
         cand = v.rstrip(":").strip()
         cand_upper = re.sub(r"\s+", " ", cand.upper())
         if cand_upper.startswith("MAJOR") or cand_upper in ("MH ASSET", "MH TOTAL"):
@@ -3720,7 +3721,8 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             return "Instrumentation"
         if "mtpbp shutdown" in tl or "planned shutdown" in tl or (("shutdown" in tl or "gg wash" in tl) and not any(k in tl for k in ["trip", "tripped", "fsd", "psd", "esd", "leak", "leakage"])):
             return "Planned"
-        if "leak" in tl or "leakage" in tl or "leakages" in tl or "subsea leakage" in tl or "gas bubbles" in tl:
+        # Check for leakage but exclude "no leakage" cases
+        if ("leak" in tl or "leakage" in tl or "leakages" in tl or "subsea leakage" in tl or "gas bubbles" in tl) and not ("no leak" in tl or "no leakage" in tl):
             return "Leakages"
         if "psd" in tl or "fsd" in tl or "esd" in tl or "fire shut down" in tl or "power shut down" in tl or "emergency shutdown" in tl or "platform shut down" in tl or "platform shutdown" in tl or "total shutdown" in tl:
             return "FSD/PSD/ESD"
