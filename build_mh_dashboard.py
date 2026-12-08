@@ -2674,7 +2674,7 @@ def build_dashboard(data, output_path, targets_path=None, commissioning_path=Non
     }
     json_path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "dashboard_data.json")
     with open(json_path, "w") as jf:
-        json.dump(export_data, jf)
+        json.dump(export_data, jf, separators=(',', ':'))
     print(f"Dashboard JSON exported to: {json_path}")
 
     wb.save(output_path)
