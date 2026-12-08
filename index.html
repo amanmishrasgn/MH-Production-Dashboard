@@ -1253,7 +1253,6 @@ function switchTab(e, id) {
 }
 
 function refresh() {
-  lossRawData.records = []; // Clear cached losses data so it re-fetches latest JSON
   const active = document.querySelector('.tab-panel.active');
   if (active) {
     active.querySelectorAll('canvas').forEach(c => {
@@ -2350,7 +2349,7 @@ async function loadLosses() {
 
   if (lossRawData.records.length === 0) {
     try {
-      const res = await fetch('losses_data.json?v=' + Date.now());
+      const res = await fetch('losses_data.json?v=20261208');
       lossRawData = await res.json();
       console.log(`Loaded ${lossRawData.records.length} loss records from JSON`);
 

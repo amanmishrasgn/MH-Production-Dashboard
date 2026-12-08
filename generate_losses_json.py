@@ -138,5 +138,5 @@ data = {
 
 out_path = Path("/Users/amanmishra/Library/CloudStorage/OneDrive-OilandNaturalGasCorporationLimited/MH_Dashboard/losses_data.json")
 with open(out_path, 'w', encoding='utf-8') as f:
-    json.dump(data, f, ensure_ascii=False)
+    json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 print(f"✅ Generated {out_path} with {len(records)} records.")

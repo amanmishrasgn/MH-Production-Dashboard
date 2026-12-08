@@ -37,6 +37,6 @@ for cx, (oil_col, gas_col) in complex_mapping.items():
     }
 
 with open("complex_trends.json", "w", encoding="utf-8") as f:
-    json.dump(complex_trends, f, ensure_ascii=False)
+    json.dump(complex_trends, f, ensure_ascii=False, separators=(',', ':'))
 
 print("✅ Exported complex_trends.json with both oil and gas arrays.")

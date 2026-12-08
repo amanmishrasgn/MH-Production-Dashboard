@@ -22,7 +22,7 @@ if "Daily Production (MH)" in wb.sheetnames:
         })
 
     with open("production_daily.json", "w", encoding="utf-8") as f:
-        json.dump({"success": True, "data": records}, f, ensure_ascii=False)
+        json.dump({"success": True, "data": records}, f, ensure_ascii=False, separators=(',', ':'))
     print(f"✅ Exported production_daily.json ({len(records)} records)")
 
 # 2. Flare Data (with individual complex trends)
@@ -87,5 +87,5 @@ if "Daily Production (MH)" in wb.sheetnames:
                 "ICP": flare_icp,
                 "CL-7": flare_cl7
             }
-        }, f, ensure_ascii=False)
+        }, f, ensure_ascii=False, separators=(',', ':'))
     print("✅ Exported flare_data.json with complex trends.")
