@@ -1322,12 +1322,19 @@ async function fetchAPI(endpoint, params = {}) {
 
 async function handleStaticFallback(endpoint, params) {
   const base = getBaseUrl();
-  const v = Date.now();
+  const v = '20261208';
+  const startDate = params.start_date;
+  const endDate = params.end_date;
+
   if (endpoint.includes('/production/daily')) {
     try {
       const res = await fetch(`${base}production_daily.json?v=${v}`);
       const json = await res.json();
-      return (json.data || json).map(r => ({
+      let records = json.data || json;
+      if (startDate || endDate) {
+        records = records.filter(r => (!startDate || r.production_date >= startDate) && (!endDate || r.production_date <= endDate));
+      }
+      return records.map(r => ({
         production_date: r.production_date,
         oil_bopd: r.oil_bopd || r['Total Oil (BOPD)'] || 0,
         gas_mmscm: r.gas_mmscm || r['Gas Total (MMSCMD)'] || 0,
@@ -1362,7 +1369,27 @@ async function handleStaticFallback(endpoint, params) {
     try {
       const res = await fetch(`${base}complex_trends.json?v=${v}`);
       const json = await res.json();
-      return { data: json };
+      const filtered = {};
+      Object.keys(json).forEach(cx => {
+        if (cx === 'dates') {
+          filtered.dates = json.dates;
+        } else if (json[cx] && json[cx].dates) {
+          const subDates = json[cx].dates;
+          const indices = [];
+          subDates.forEach((d, i) => {
+            if ((!startDate || d >= startDate) && (!endDate || d <= endDate)) {
+              indices.push(i);
+            }
+          });
+          filtered[cx] = {
+            dates: indices.map(i => subDates[i]),
+            oil: indices.map(i => json[cx].oil[i]),
+            gas: indices.map(i => json[cx].gas[i])
+          };
+        }
+      });
+      filtered.dates = filtered.MHN ? filtered.MHN.dates : json.dates;
+      return { data: filtered };
     } catch (e) { return { data: {} }; }
   }
   if (endpoint.includes('/flare/production')) {
@@ -1377,7 +1404,21 @@ async function handleStaticFallback(endpoint, params) {
     try {
       const res = await fetch(`${base}flare_data.json?v=${v}`);
       const json = await res.json();
-      return json.trends || { dates: [], 'MH Asset Total': [] };
+      const trends = json.trends || { dates: [], 'MH Asset Total': [] };
+      const dates = trends.dates || [];
+      const indices = [];
+      dates.forEach((d, i) => {
+        if ((!startDate || d >= startDate) && (!endDate || d <= endDate)) {
+          indices.push(i);
+        }
+      });
+      const filteredTrends = { dates: indices.map(i => dates[i]) };
+      Object.keys(trends).forEach(k => {
+        if (k !== 'dates' && Array.isArray(trends[k])) {
+          filteredTrends[k] = indices.map(i => trends[k][i]);
+        }
+      });
+      return filteredTrends;
     } catch (e) { return { dates: [], 'MH Asset Total': [] }; }
   }
   return [];
