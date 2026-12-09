@@ -2422,12 +2422,15 @@ async function loadLosses() {
         }
       }
 
+      catSel.innerHTML = '<option value="">All Categories</option>';
       lossRawData.summary.categories.forEach(cat => {
         const opt = document.createElement('option');
         opt.value = cat; opt.textContent = cat;
         catSel.appendChild(opt);
       });
       updateSubCatDropdown();
+
+      cplxSel.innerHTML = '<option value="">All Complexes</option>';
       lossRawData.summary.complexes.forEach(c => {
         const opt = document.createElement('option');
         opt.value = c; opt.textContent = c;
