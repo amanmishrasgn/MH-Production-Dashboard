@@ -3539,6 +3539,19 @@ function renderGainsSection() {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
   }
 
+  const startDate = document.getElementById('start')?.value || '';
+  const endDate = document.getElementById('end')?.value || '';
+
+  // Month mapping helper: 'Apr-26' -> '2026-04'
+  const monthNameToYM = (mStr) => {
+    const parts = mStr.split('-');
+    if (parts.length !== 2) return '';
+    const mNames = {'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12', 'Jan': '01', 'Feb': '02', 'Mar': '03'};
+    const yy = parts[1].length === 2 ? '20' + parts[1] : parts[1];
+    const mm = mNames[parts[0]] || '01';
+    return `${yy}-${mm}`;
+  };
+
   // Filter records
   const filtered = rawRecords.filter(r => {
     const cx = r.complex || '';
@@ -3549,6 +3562,24 @@ function renderGainsSection() {
     if (searchTxt) {
       const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
+    }
+
+    // Date range filtering
+    if (startDate || endDate) {
+      if (subCatToggle === 'new') {
+        const prodDate = r.put_on_production || '';
+        if (prodDate && prodDate.length >= 7) {
+          const pYearMonth = prodDate.substring(0, 7);
+          if (startDate && pYearMonth < startDate.substring(0, 7)) return false;
+          if (endDate && pYearMonth > endDate.substring(0, 7)) return false;
+        }
+      } else {
+        const mYM = monthNameToYM(r.month || '');
+        if (mYM) {
+          if (startDate && mYM < startDate.substring(0, 7)) return false;
+          if (endDate && mYM > endDate.substring(0, 7)) return false;
+        }
+      }
     }
     return true;
   });
