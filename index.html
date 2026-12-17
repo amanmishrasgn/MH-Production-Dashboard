@@ -3576,6 +3576,19 @@ function renderGainsSection() {
     return '';
   };
 
+  const parsePutOnProdToMonthName = (dStr) => {
+    if (!dStr) return '';
+    let ym = '';
+    if (dStr.includes('.')) {
+      const parts = dStr.split('.');
+      if (parts.length === 3) ym = `${parts[2]}-${parts[1]}`;
+    } else if (dStr.length >= 7) {
+      ym = dStr.substring(0, 7);
+    }
+    const ymMap = {'2026-04': 'Apr-26', '2026-05': 'May-26', '2026-06': 'Jun-26', '2026-07': 'Jul-26', '2026-08': 'Aug-26', '2026-09': 'Sep-26', '2026-10': 'Oct-26', '2026-11': 'Nov-26', '2026-12': 'Dec-26'};
+    return ymMap[ym] || '';
+  };
+
   // Filter records for KPIs and Trends (using global top-right date range)
   let filteredForCharts = rawRecords.filter(r => {
     const cx = r.complex || '';
@@ -3800,14 +3813,12 @@ function renderGainsSection() {
         chartRecords.forEach(r => {
           if (r.complex === cx) {
             if (subCatToggle === 'new') {
-              const monthly = r.monthly || {};
-              months.forEach((m, i) => {
-                const val = monthly[m] !== undefined ? monthly[m] : 0;
-                if (val) {
-                  // For new input gains, if initial_gain is present, take initial_gain in put_on_production month, and subsequent monthly values or 0
-                  cxMonthly[i] += (isGain ? val : Math.abs(val));
-                }
-              });
+              const pMonth = parsePutOnProdToMonthName(r.put_on_production);
+              const mIdx = months.indexOf(pMonth);
+              if (mIdx !== -1) {
+                const val = isGain ? (r.initial_gain || 0) : Math.abs(r.gain_loss_inception || 0);
+                if (val > 0) cxMonthly[mIdx] += val;
+              }
             } else {
               if (r.complex === cx) {
                 const mIdx = months.indexOf(r.month);
