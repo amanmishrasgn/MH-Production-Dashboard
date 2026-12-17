@@ -3926,6 +3926,99 @@ function renderGainsSection() {
   }
 }
 
+async function exportGainTableData() {
+  const subCatToggle = document.getElementById('gainSubCatToggle')?.value || 'new';
+  const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
+  const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
+  const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
+  const startDate = document.getElementById('gainStartDate')?.value || document.getElementById('start')?.value || '';
+  const endDate = document.getElementById('gainEndDate')?.value || document.getElementById('end')?.value || '';
+
+  const isGain = (currentGainSection === 'gains');
+  let rawRecords = [];
+  if (isGain) {
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_well_gains || []);
+  } else {
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
+  }
+
+  const parsePutOnProdToYM = (dStr) => {
+    if (!dStr) return '';
+    if (dStr.includes('.')) {
+      const parts = dStr.split('.');
+      if (parts.length === 3) return `${parts[2]}-${parts[1]}`;
+    }
+    if (dStr.length >= 7) return dStr.substring(0, 7);
+    return '';
+  };
+
+  const monthNameToYM = (mStr) => {
+    const parts = mStr.split('-');
+    if (parts.length !== 2) return '';
+    const mNames = {'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12', 'Jan': '01', 'Feb': '02', 'Mar': '03'};
+    const yy = parts[1].length === 2 ? '20' + parts[1] : parts[1];
+    const mm = mNames[parts[0]] || '01';
+    return `${yy}-${mm}`;
+  };
+
+  const filtered = rawRecords.filter(r => {
+    const cx = r.complex || '';
+    const well = r.well || '';
+    const typ = r.type || '';
+    if (cplxFilter && cx !== cplxFilter) return false;
+    if (typeFilter && typ !== typeFilter) return false;
+    if (searchTxt) {
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      if (!txt.includes(searchTxt)) return false;
+    }
+    if (startDate || endDate) {
+      if (subCatToggle === 'new') {
+        const pYM = parsePutOnProdToYM(r.put_on_production || '');
+        if (pYM) {
+          if (startDate && pYM < startDate.substring(0, 7)) return false;
+          if (endDate && pYM > endDate.substring(0, 7)) return false;
+        }
+      } else {
+        const mYM = monthNameToYM(r.month || '');
+        if (mYM) {
+          if (startDate && mYM < startDate.substring(0, 7)) return false;
+          if (endDate && mYM > endDate.substring(0, 7)) return false;
+        }
+      }
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    alert('No data available to export for the current filters.');
+    return;
+  }
+
+  let exportData = [];
+  if (subCatToggle === 'new') {
+    exportData = [['Complex', 'Well', 'Type', 'Well Class', 'Put on Production', 'Initial Gain (BOPD)', 'Gain/Loss since inception']];
+    filtered.forEach(r => {
+      exportData.push([r.complex, r.well, r.type, r.well_class || '', r.put_on_production || '', r.initial_gain || 0, r.gain_loss_inception || 0]);
+    });
+  } else {
+    exportData = [['Month', 'Complex', 'Well', 'Well Class', 'Baseline (Apr-26)', 'Current Oil', 'Difference (Gain/Loss)']];
+    filtered.forEach(r => {
+      exportData.push([r.month, r.complex, r.well, r.well_class || '', r.oil_baseline || 0, r.oil_current || 0, r.difference || 0]);
+    });
+  }
+
+  const exportFilename = `Well_Wise_${currentGainSection}_${subCatToggle}_${new Date().toISOString().split('T')[0]}`;
+  let csvContent = exportData.map(e => e.join(',')).join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', exportFilename + '.csv');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 
 window.addEventListener('DOMContentLoaded', async () => {
   updateProductionDateLabels();
