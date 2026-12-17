@@ -3636,7 +3636,7 @@ function renderGainsSection() {
   const allMonths = gainsLossesRawData.months || [];
   const activeMonthIndices = new Set();
 
-  filtered.forEach(r => {
+  filteredForCharts.forEach(r => {
     if (subCatToggle === 'new') {
       const monthly = r.monthly || {};
       allMonths.forEach((m, i) => {
@@ -3649,11 +3649,11 @@ function renderGainsSection() {
   });
 
   const activeIndicesArr = Array.from(activeMonthIndices).sort((a, b) => a - b);
-  const months = activeIndicesArr.length > 0 ? activeIndicesArr.map(i => allMonths[i]) : ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26'];
+  const months = activeIndicesArr.length > 0 ? activeIndicesArr.map(i => allMonths[i]) : allMonths;
 
   const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
 
-  filtered.forEach(r => {
+  filteredForCharts.forEach(r => {
     const t = r.type || 'ST';
     if (catTotals[t]) {
       if (subCatToggle === 'new') {
