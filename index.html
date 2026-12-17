@@ -1053,8 +1053,9 @@
         </div>
 
         <div id="catTrendCard" style="margin-bottom: 16px;">
-          <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
-            MH Asset Month-wise Trend by Category (DEV, ST, WOJ)
+          <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text); display: flex; justify-content: space-between; align-items: center;">
+            <span>MH Asset Month-wise Trend by Category (DEV, ST, WOJ)</span>
+            <button class="export-btn" onclick="exportChartData('gainCategoryTrendChart', 'Category_Trend')" title="Export to Excel"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
           </div>
           <div class="chart-box" style="margin-bottom: 16px;">
             <div class="chart-wrap" style="height: 240px;"><canvas id="gainCategoryTrendChart"></canvas></div>
@@ -3546,6 +3547,11 @@ function renderGainsSection() {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
   }
 
+  // Top-right global date range for KPIs and Trends
+  const globalStartDate = document.getElementById('start')?.value || '';
+  const globalEndDate = document.getElementById('end')?.value || '';
+
+  // Table-level date range for Well Records table
   const tableStartDate = document.getElementById('gainStartDate')?.value || '';
   const tableEndDate = document.getElementById('gainEndDate')?.value || '';
 
@@ -3570,8 +3576,8 @@ function renderGainsSection() {
     return '';
   };
 
-  // Filter records
-  const filtered = rawRecords.filter(r => {
+  // Filter records for KPIs and Trends (using global top-right date range)
+  const filteredForCharts = rawRecords.filter(r => {
     const cx = r.complex || '';
     const well = r.well || '';
     const typ = r.type || '';
@@ -3582,29 +3588,6 @@ function renderGainsSection() {
       if (!txt.includes(searchTxt)) return false;
     }
 
-    // Table date range filtering (independent of top-right global date range)
-    if (tableStartDate || tableEndDate) {
-      if (subCatToggle === 'new') {
-        const pYM = parsePutOnProdToYM(r.put_on_production || '');
-        if (pYM) {
-          if (tableStartDate && pYM < tableStartDate.substring(0, 7)) return false;
-          if (tableEndDate && pYM > tableEndDate.substring(0, 7)) return false;
-        }
-      } else {
-        const mYM = monthNameToYM(r.month || '');
-        if (mYM) {
-          if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
-          if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
-        }
-      }
-    }
-    return true;
-  });
-
-  const globalStartDate = document.getElementById('start')?.value || '';
-  const globalEndDate = document.getElementById('end')?.value || '';
-
-  const filteredForCharts = filtered.filter(r => {
     if (globalStartDate || globalEndDate) {
       if (subCatToggle === 'new') {
         const pYM = parsePutOnProdToYM(r.put_on_production || '');
@@ -3623,12 +3606,42 @@ function renderGainsSection() {
     return true;
   });
 
-  // Update KPIs
-  const wellsCount = filtered.length;
+  // Filter records specifically for the Well Records table (using table-level date range)
+  const filteredForTable = rawRecords.filter(r => {
+    const cx = r.complex || '';
+    const well = r.well || '';
+    const typ = r.type || '';
+    if (cplxFilter && cx !== cplxFilter) return false;
+    if (typeFilter && typ !== typeFilter) return false;
+    if (searchTxt) {
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      if (!txt.includes(searchTxt)) return false;
+    }
+
+    if (tableStartDate || tableEndDate) {
+      if (subCatToggle === 'new') {
+        const pYM = parsePutOnProdToYM(r.put_on_production || '');
+        if (pYM) {
+          if (tableStartDate && pYM < tableStartDate.substring(0, 7)) return false;
+          if (tableEndDate && pYM > tableEndDate.substring(0, 7)) return false;
+        }
+      } else {
+        const mYM = monthNameToYM(r.month || '');
+        if (mYM) {
+          if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
+          if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
+        }
+      }
+    }
+    return true;
+  });
+
+  // Update KPIs (using filteredForCharts)
+  const wellsCount = filteredForTable.length;
   let totalGainLossVal = 0;
   const complexTotals = {};
 
-  filtered.forEach(r => {
+  filteredForCharts.forEach(r => {
     const cx = r.complex || 'Other';
     let val = 0;
     if (subCatToggle === 'new') {
@@ -3649,10 +3662,10 @@ function renderGainsSection() {
     }
   });
 
-  document.getElementById('gainKpiWells').textContent = wellsCount.toLocaleString();
+  document.getElementById('gainKpiWells').textContent = filteredForCharts.length.toLocaleString();
   document.getElementById('gainKpiInitial').textContent = highestCx;
   document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
-  document.getElementById('gainTableCount').textContent = wellsCount.toLocaleString();
+  document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
 
   // Determine which months have actual data across filtered records
   const allMonths = gainsLossesRawData.months || [];
@@ -3671,7 +3684,7 @@ function renderGainsSection() {
   });
 
   const activeIndicesArr = Array.from(activeMonthIndices).sort((a, b) => a - b);
-  const months = activeIndicesArr.length > 0 ? activeIndicesArr.map(i => allMonths[i]) : allMonths;
+  const months = activeIndicesArr.length > 0 ? activeIndicesArr.map(i => allMonths[i]) : ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26'];
 
   const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
 
@@ -3757,17 +3770,12 @@ function renderGainsSection() {
               const monthly = r.monthly || {};
               months.forEach((m, i) => {
                 if (monthly[m]) {
-                  const mYM = monthNameToYM(m);
-                  if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-                    cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
-                  }
+                  cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
                 }
               });
             } else {
-              const m = r.month;
-              const mYM = monthNameToYM(m);
-              if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-                const mIdx = months.indexOf(m);
+              if (r.complex === cx) {
+                const mIdx = months.indexOf(r.month);
                 if (mIdx !== -1) cxMonthly[mIdx] += (r.difference || 0);
               }
             }
@@ -3820,7 +3828,7 @@ function renderGainsSection() {
         <th>Gain/Loss since inception</th>
       `;
       tbody.innerHTML = '';
-      filtered.forEach(r => {
+      filteredForTable.forEach(r => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${r.complex}</strong></td>
@@ -3844,7 +3852,7 @@ function renderGainsSection() {
         <th>Difference (Gain/Loss)</th>
       `;
       tbody.innerHTML = '';
-      filtered.forEach(r => {
+      filteredForTable.forEach(r => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${r.month}</td>
