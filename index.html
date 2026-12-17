@@ -3792,12 +3792,17 @@ function renderGainsSection() {
               const monthly = r.monthly || {};
               months.forEach((m, i) => {
                 if (monthly[m]) {
-                  cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+                  const mYM = monthNameToYM(m);
+                  if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+                    cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+                  }
                 }
               });
             } else {
-              if (r.complex === cx) {
-                const mIdx = months.indexOf(r.month);
+              const m = r.month;
+              const mYM = monthNameToYM(m);
+              if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+                const mIdx = months.indexOf(m);
                 if (mIdx !== -1) cxMonthly[mIdx] += (r.difference || 0);
               }
             }
