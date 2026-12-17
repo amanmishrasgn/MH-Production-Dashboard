@@ -3700,6 +3700,7 @@ function renderGainsSection() {
         animation: { duration: 0 }
       }
     });
+    catCanvas.chart = gainCategoryChartInstance;
     catCanvas.classList.add('chart-clickable');
     catCanvas.onclick = (e) => { if (!e.target.closest('.export-btn')) openChartModal('gainCategoryTrendChart', 'MH Asset Month-wise Trend by Category'); };
     setupChartContextMenu('gainCategoryTrendChart');
@@ -3768,6 +3769,7 @@ function renderGainsSection() {
             animation: { duration: 0 }
           }
         });
+        cxCanvas.chart = ch;
         cxCanvas.classList.add('chart-clickable');
         cxCanvas.onclick = (e) => { if (!e.target.closest('.export-btn')) openChartModal(`gainCx-${cx}`, `${cx} ${isGain ? 'Gain' : 'Loss'} Trend`); };
         setupChartContextMenu(`gainCx-${cx}`);
