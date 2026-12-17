@@ -3697,6 +3697,9 @@ function renderGainsSection() {
         animation: { duration: 0 }
       }
     });
+    catCanvas.classList.add('chart-clickable');
+    catCanvas.onclick = (e) => { if (!e.target.closest('.export-btn')) openChartModal('gainCategoryTrendChart', 'MH Asset Month-wise Trend by Category'); };
+    setupChartContextMenu('gainCategoryTrendChart');
   }
 
   // Render Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16, WIN)
@@ -3713,6 +3716,7 @@ function renderGainsSection() {
       box.innerHTML = `
         <div class="chart-title" style="font-size: 11px;">
           <span>${cx} ${isGain ? 'Gain' : 'Loss'}</span>
+          <button class="export-btn" onclick="exportChartData('gainCx-${cx}', '${cx}_Trend')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
         </div>
         <div class="chart-wrap chart-wrap-sm"><canvas id="gainCx-${cx}"></canvas></div>
       `;
@@ -3761,6 +3765,9 @@ function renderGainsSection() {
             animation: { duration: 0 }
           }
         });
+        cxCanvas.classList.add('chart-clickable');
+        cxCanvas.onclick = (e) => { if (!e.target.closest('.export-btn')) openChartModal(`gainCx-${cx}`, `${cx} ${isGain ? 'Gain' : 'Loss'} Trend`); };
+        setupChartContextMenu(`gainCx-${cx}`);
         gainComplexChartInstances.push(ch);
       }
     });
