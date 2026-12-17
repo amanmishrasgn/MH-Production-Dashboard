@@ -9,7 +9,7 @@ print("Processing Input Gains.xlsx...")
 wb_gains = openpyxl.load_workbook(input_gains_path, data_only=True)
 ws_gains = wb_gains.active
 
-det_headers = [ws_gains.cell(14, c).value for c in range(1, 20) if ws_gains.cell(14, c).value or c <= 18]
+det_headers = [ws_gains.cell(16, c).value for c in range(1, 20)]
 month_cols = det_headers[5:17] # Apr-26 to Mar-27
 
 new_input_gains = []
