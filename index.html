@@ -3670,7 +3670,17 @@ function renderGainsSection() {
     });
   } else {
     filteredForCharts.forEach(r => {
-      const val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
+      let val = 0;
+      if (subCatToggle === 'new') {
+        if (isGain) {
+          val = r.initial_gain || 0;
+        } else {
+          const monthlyLosses = r.monthly_losses || {};
+          val = Object.values(monthlyLosses).reduce((a, b) => a + b, 0);
+        }
+      } else {
+        val = r.difference || 0;
+      }
       totalGainLossVal += val;
     });
   }
