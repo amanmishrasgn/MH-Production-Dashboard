@@ -3237,7 +3237,7 @@ async function loadFlare() {
         data: {
           labels: labels,
           datasets: [{
-            label: `Flare (MMSCM)`,
+            label: `Flare (MMSCMD)`,
             data: values,
             backgroundColor: colors,
             borderRadius: 4,
@@ -3254,7 +3254,7 @@ async function loadFlare() {
               enabled: true,
               callbacks: {
                 label: function(ctx) {
-                  return `${ctx.label}: ${ctx.parsed.y.toFixed(4)} MMSCM`;
+                  return `${ctx.label}: ${ctx.parsed.y.toFixed(4)} MMSCMD`;
                 }
               }
             }
@@ -3266,7 +3266,7 @@ async function loadFlare() {
               grid: { color: 'rgba(0,0,0,0.06)' }
             },
             y: {
-              title: { display: true, text: 'Flare (MMSCM)', color: '#000', font: { size: 11, weight: 'bold' } },
+              title: { display: true, text: 'Flare (MMSCMD)', color: '#000', font: { size: 11, weight: 'bold' } },
               ticks: { color: '#000', font: { size: 9 } },
               grid: { color: 'rgba(0,0,0,0.06)' },
               beginAtZero: true
