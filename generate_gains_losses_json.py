@@ -68,7 +68,7 @@ for r in range(15, ws_gains.max_row + 1):
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
-print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline)...")
+print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with >= 25 BOPD threshold)...")
 wb_test = openpyxl.load_workbook(test_data_path, data_only=True)
 
 # 1. Load Apr-26 baseline (excluding WI wells)
@@ -92,7 +92,7 @@ for r in range(2, ws_apr.max_row + 1):
 
 print(f"Loaded {len(baseline)} baseline wells from Apr-26 (excluding WI).")
 
-# 2. Compare subsequent months (May-26 to Mar-27) against Apr-26 baseline
+# 2. Compare subsequent months (May-26 to Mar-27) against Apr-26 baseline with >= 25 BOPD threshold
 base_well_gains = []
 base_well_losses = []
 
@@ -113,6 +113,10 @@ for m in months:
             oil_base = baseline[w_str]['oil_apr']
             diff = oil_val - oil_base
 
+            # Apply 25 BOPD filter threshold
+            if abs(diff) < 25.0:
+                continue
+
             cx = str(platform or 'MH').split('/')[0].strip()
             if cx in ['SHW', 'MNW', 'WIS', 'ICW']:
                 cx = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx, cx)
@@ -131,7 +135,7 @@ for m in months:
             elif diff < 0:
                 base_well_losses.append(record)
 
-print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records.")
+print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records (>= 25 BOPD).")
 
 output_data = {
     'new_input_gains': new_input_gains,
@@ -145,4 +149,4 @@ out_json = Path("gains_losses_complete_data.json")
 with open(out_json, 'w', encoding='utf-8') as f:
     json.dump(output_data, f, ensure_ascii=False, separators=(',', ':'))
 
-print(f"Successfully generated {out_json} with complete base well comparison data!")
+print(f"Successfully generated {out_json} with 25 BOPD threshold!")
