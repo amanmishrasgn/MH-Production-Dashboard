@@ -3655,6 +3655,26 @@ function renderGainsSection() {
   let totalGainLossVal = 0;
   const complexTotals = {};
 
+  if (subCatToggle === 'new' && isGain && gainsLossesRawData.summary_table) {
+    const summaryRows = gainsLossesRawData.summary_table;
+    const totalRow = summaryRows.find(r => r && r[0] && r[0].includes('TOTAL INITIAL GAIN (BOPD)'));
+    const monthsList = gainsLossesRawData.months || [];
+    monthsList.forEach((mStr, idx) => {
+      const mYM = monthNameToYM(mStr);
+      if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+        const val = totalRow ? totalRow[2 + idx] : null;
+        if (val != null && typeof val === 'number') {
+          totalGainLossVal += val;
+        }
+      }
+    });
+  } else {
+    filteredForCharts.forEach(r => {
+      const val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
+      totalGainLossVal += val;
+    });
+  }
+
   filteredForCharts.forEach(r => {
     const cx = r.complex || 'Other';
     let val = 0;
@@ -3663,7 +3683,6 @@ function renderGainsSection() {
     } else {
       val = r.difference || 0;
     }
-    totalGainLossVal += val;
     complexTotals[cx] = (complexTotals[cx] || 0) + val;
   });
 
