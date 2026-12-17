@@ -3668,11 +3668,25 @@ function renderGainsSection() {
   document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
   document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
 
-  // Determine which months have actual data across filtered records
+  // Chart records filtered only by search/type/complex (independent of global start/end date)
+  const chartRecords = rawRecords.filter(r => {
+    const cx = r.complex || '';
+    const well = r.well || '';
+    const typ = r.type || '';
+    if (cplxFilter && cx !== cplxFilter) return false;
+    if (typeFilter && typ !== typeFilter) return false;
+    if (searchTxt) {
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      if (!txt.includes(searchTxt)) return false;
+    }
+    return true;
+  });
+
+  // Determine which months have actual data across chart records
   const allMonths = gainsLossesRawData.months || [];
   const activeMonthIndices = new Set();
 
-  filteredForCharts.forEach(r => {
+  chartRecords.forEach(r => {
     if (subCatToggle === 'new') {
       const monthly = r.monthly || {};
       allMonths.forEach((m, i) => {
@@ -3689,7 +3703,7 @@ function renderGainsSection() {
 
   const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
 
-  filteredForCharts.forEach(r => {
+  chartRecords.forEach(r => {
     const t = r.type || 'ST';
     if (catTotals[t]) {
       if (subCatToggle === 'new') {
@@ -3766,7 +3780,7 @@ function renderGainsSection() {
       const cxCanvas = document.getElementById(`gainCx-${cx}`);
       if (cxCanvas) {
         const cxMonthly = Array(months.length).fill(0);
-        filteredForCharts.forEach(r => {
+        chartRecords.forEach(r => {
           if (r.complex === cx) {
             if (subCatToggle === 'new') {
               const monthly = r.monthly || {};
