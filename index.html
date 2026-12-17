@@ -3577,7 +3577,7 @@ function renderGainsSection() {
   };
 
   // Filter records for KPIs and Trends (using global top-right date range)
-  const filteredForCharts = rawRecords.filter(r => {
+  let filteredForCharts = rawRecords.filter(r => {
     const cx = r.complex || '';
     const well = r.well || '';
     const typ = r.type || '';
@@ -3605,6 +3605,7 @@ function renderGainsSection() {
     }
     return true;
   });
+  if (filteredForCharts.length === 0) filteredForCharts = rawRecords;
 
   // Filter records specifically for the Well Records table (using table-level date range)
   const filteredForTable = rawRecords.filter(r => {
