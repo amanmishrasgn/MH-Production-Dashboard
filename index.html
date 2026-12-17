@@ -3840,10 +3840,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   const startEl = document.getElementById('start');
   const endEl = document.getElementById('end');
   const prodDateEl = document.getElementById('prodDate');
+  const gainStartEl = document.getElementById('gainStartDate');
 
   if (startEl) startEl.value = startDate;
   if (endEl) endEl.value = defaultDate;
   if (prodDateEl) prodDateEl.value = defaultDate;
+  if (gainStartEl) gainStartEl.value = '2026-04-01';
 
   if (typeof loadOverview === 'function') {
     await loadOverview(startDate, defaultDate, defaultDate);
