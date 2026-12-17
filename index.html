@@ -2350,6 +2350,8 @@ function onDateRangeChange() {
       loadOverview();
     } else if (activePanel.id === 'flare' && typeof loadFlare === 'function') {
       loadFlare();
+    } else if (activePanel.id === 'gains' && typeof renderGainsSection === 'function') {
+      renderGainsSection();
     }
   }
 }
