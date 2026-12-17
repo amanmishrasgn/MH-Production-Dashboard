@@ -3523,6 +3523,15 @@ function renderGainsSection() {
   const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
 
   const isGain = (currentGainSection === 'gains');
+
+  // Update KPI labels based on section
+  const label1 = document.getElementById('gainKpiLabel1');
+  const label2 = document.getElementById('gainKpiLabel2');
+  const label3 = document.getElementById('gainKpiLabel3');
+  if (label1) label1.textContent = isGain ? 'Total well strings with Gain' : 'Total well strings with loss';
+  if (label2) label2.textContent = isGain ? 'Highest gain complex' : 'Highest loss complex';
+  if (label3) label3.textContent = isGain ? 'Total Gain (BOPD)' : 'Total Loss (BOPD)';
+
   let rawRecords = [];
   if (isGain) {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_well_gains || []);
