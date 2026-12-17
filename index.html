@@ -3546,19 +3546,33 @@ function renderGainsSection() {
 
   // Update KPIs
   const wellsCount = filtered.length;
-  let totalInitGain = 0;
-  if (subCatToggle === 'new') {
-    filtered.forEach(r => {
-      totalInitGain += isGain ? (r.initial_gain || 0) : (r.loss_value || 0);
-    });
-  } else {
-    filtered.forEach(r => {
-      totalInitGain += (r.oil_bopd || 0);
-    });
-  }
+  let totalGainLossVal = 0;
+  const complexTotals = {};
+
+  filtered.forEach(r => {
+    const cx = r.complex || 'Other';
+    let val = 0;
+    if (subCatToggle === 'new') {
+      val = isGain ? (r.initial_gain || 0) : (r.loss_value || 0);
+    } else {
+      val = r.difference || 0;
+    }
+    totalGainLossVal += val;
+    complexTotals[cx] = (complexTotals[cx] || 0) + val;
+  });
+
+  let highestCx = '—';
+  let maxCxVal = -1;
+  Object.keys(complexTotals).forEach(cx => {
+    if (complexTotals[cx] > maxCxVal) {
+      maxCxVal = complexTotals[cx];
+      highestCx = cx;
+    }
+  });
 
   document.getElementById('gainKpiWells').textContent = wellsCount.toLocaleString();
-  document.getElementById('gainKpiInitial').innerHTML = `${totalInitGain.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">${isGain ? 'BOPD' : 'Bbls'}</span>`;
+  document.getElementById('gainKpiInitial').textContent = highestCx;
+  document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
   document.getElementById('gainTableCount').textContent = wellsCount.toLocaleString();
 
   // Render Month-wise Category Trend Chart (DEV, ST, WOJ)
