@@ -3601,6 +3601,28 @@ function renderGainsSection() {
     return true;
   });
 
+  const globalStartDate = document.getElementById('start')?.value || '';
+  const globalEndDate = document.getElementById('end')?.value || '';
+
+  const filteredForCharts = filtered.filter(r => {
+    if (globalStartDate || globalEndDate) {
+      if (subCatToggle === 'new') {
+        const pYM = parsePutOnProdToYM(r.put_on_production || '');
+        if (pYM) {
+          if (globalStartDate && pYM < globalStartDate.substring(0, 7)) return false;
+          if (globalEndDate && pYM > globalEndDate.substring(0, 7)) return false;
+        }
+      } else {
+        const mYM = monthNameToYM(r.month || '');
+        if (mYM) {
+          if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
+          if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
+        }
+      }
+    }
+    return true;
+  });
+
   // Update KPIs
   const wellsCount = filtered.length;
   let totalGainLossVal = 0;
