@@ -3552,6 +3552,17 @@ function renderGainsSection() {
     return `${yy}-${mm}`;
   };
 
+  // Date range filtering helper
+  const parsePutOnProdToYM = (dStr) => {
+    if (!dStr) return '';
+    if (dStr.includes('.')) {
+      const parts = dStr.split('.');
+      if (parts.length === 3) return `${parts[2]}-${parts[1]}`;
+    }
+    if (dStr.length >= 7) return dStr.substring(0, 7);
+    return '';
+  };
+
   // Filter records
   const filtered = rawRecords.filter(r => {
     const cx = r.complex || '';
@@ -3567,11 +3578,10 @@ function renderGainsSection() {
     // Date range filtering
     if (startDate || endDate) {
       if (subCatToggle === 'new') {
-        const prodDate = r.put_on_production || '';
-        if (prodDate && prodDate.length >= 7) {
-          const pYearMonth = prodDate.substring(0, 7);
-          if (startDate && pYearMonth < startDate.substring(0, 7)) return false;
-          if (endDate && pYearMonth > endDate.substring(0, 7)) return false;
+        const pYM = parsePutOnProdToYM(r.put_on_production || '');
+        if (pYM) {
+          if (startDate && pYM < startDate.substring(0, 7)) return false;
+          if (endDate && pYM > endDate.substring(0, 7)) return false;
         }
       } else {
         const mYM = monthNameToYM(r.month || '');
