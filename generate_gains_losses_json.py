@@ -22,7 +22,6 @@ for r in range(15, ws_gains.max_row + 1):
         continue
 
     complex_raw = str(ws_gains.cell(r, 1).value).strip()
-    # Normalize complex: remove SHW, MNW, WIS, ICW
     cx_norm = complex_raw.split('/')[0].strip()
     if cx_norm in ['SHW', 'MNW', 'WIS', 'ICW']:
         cx_norm = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx_norm, cx_norm)
@@ -52,7 +51,7 @@ for r in range(15, ws_gains.max_row + 1):
         'complex': cx_norm,
         'complex_raw': complex_raw,
         'well': well,
-        'type': typ, # NEW -> DEV, ST -> ST, WOJ -> WOJ
+        'type': typ,
         'well_class': well_class,
         'put_on_production': put_on_prod,
         'monthly': monthly,
@@ -69,55 +68,81 @@ for r in range(15, ws_gains.max_row + 1):
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
-print("Processing Test data.xlsx (Base Wells)...")
+print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline)...")
 wb_test = openpyxl.load_workbook(test_data_path, data_only=True)
-base_well_records = []
 
-for sheet_name in wb_test.sheetnames:
-    ws_test = wb_test[sheet_name]
-    # Check headers in row 1
-    for r in range(2, ws_test.max_row + 1):
-        p_platform = ws_test.cell(r, 1).value
-        reservoir = ws_test.cell(r, 2).value
-        platform = ws_test.cell(r, 3).value
-        well_string = ws_test.cell(r, 4).value
-        well_class = ws_test.cell(r, 5).value
-        test_date = ws_test.cell(r, 6).value
-        liq_rate = ws_test.cell(r, 7).value
-        water_pct = ws_test.cell(r, 8).value
-        oil_bopd = ws_test.cell(r, 9).value
-
-        if not well_string:
-            continue
-
-        cx = str(platform or p_platform or 'MH').split('/')[0].strip()
+# 1. Load Apr-26 baseline (excluding WI wells)
+ws_apr = wb_test['Apr-26']
+baseline = {}
+for r in range(2, ws_apr.max_row + 1):
+    well = ws_apr.cell(r, 4).value
+    w_class = ws_apr.cell(r, 5).value
+    platform = ws_apr.cell(r, 3).value or ws_apr.cell(r, 1).value
+    oil = ws_apr.cell(r, 9).value
+    if well and str(w_class).strip() != 'WI':
+        w_str = str(well).strip()
+        cx = str(platform or 'MH').split('/')[0].strip()
         if cx in ['SHW', 'MNW', 'WIS', 'ICW']:
             cx = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx, cx)
+        baseline[w_str] = {
+            'complex': cx,
+            'well_class': str(w_class or '').strip(),
+            'oil_apr': float(oil) if oil else 0.0
+        }
 
-        oil_val = float(oil_bopd) if oil_bopd is not None and isinstance(oil_bopd, (int, float)) else 0.0
+print(f"Loaded {len(baseline)} baseline wells from Apr-26 (excluding WI).")
 
-        if oil_val > 0:
-            base_well_records.append({
-                'month': sheet_name,
+# 2. Compare subsequent months (May-26 to Mar-27) against Apr-26 baseline
+base_well_gains = []
+base_well_losses = []
+
+months = wb_test.sheetnames[1:] # May-26 onwards
+for m in months:
+    ws = wb_test[m]
+    for r in range(2, ws.max_row + 1):
+        well = ws.cell(r, 4).value
+        w_class = ws.cell(r, 5).value
+        platform = ws.cell(r, 3).value or ws.cell(r, 1).value
+        oil = ws.cell(r, 9).value
+
+        if not well or str(w_class).strip() == 'WI':
+            continue
+        w_str = str(well).strip()
+        if w_str in baseline:
+            oil_val = float(oil) if oil else 0.0
+            oil_base = baseline[w_str]['oil_apr']
+            diff = oil_val - oil_base
+
+            cx = str(platform or 'MH').split('/')[0].strip()
+            if cx in ['SHW', 'MNW', 'WIS', 'ICW']:
+                cx = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx, cx)
+
+            record = {
+                'month': m,
                 'complex': cx,
-                'well': str(well_string).strip(),
-                'reservoir': str(reservoir or '').strip(),
-                'well_class': str(well_class or '').strip(),
-                'oil_bopd': oil_val,
-                'liquid_rate': float(liq_rate) if liq_rate else 0.0
-            })
+                'well': w_str,
+                'well_class': str(w_class or '').strip(),
+                'oil_baseline': oil_base,
+                'oil_current': oil_val,
+                'difference': abs(diff)
+            }
+            if diff > 0:
+                base_well_gains.append(record)
+            elif diff < 0:
+                base_well_losses.append(record)
 
-print(f"Extracted {len(base_well_records)} base well records from Test data.xlsx.")
+print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records.")
 
 output_data = {
     'new_input_gains': new_input_gains,
     'new_input_losses': new_input_losses,
-    'base_wells': base_well_records,
-    'months': month_cols
+    'base_well_gains': base_well_gains,
+    'base_well_losses': base_well_losses,
+    'months': ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
 }
 
 out_json = Path("gains_losses_complete_data.json")
 with open(out_json, 'w', encoding='utf-8') as f:
     json.dump(output_data, f, ensure_ascii=False, separators=(',', ':'))
 
-print(f"Successfully generated {out_json}!")
+print(f"Successfully generated {out_json} with complete base well comparison data!")

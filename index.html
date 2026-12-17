@@ -3521,9 +3521,9 @@ function renderGainsSection() {
   const isGain = (currentGainSection === 'gains');
   let rawRecords = [];
   if (isGain) {
-    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_wells || []);
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_well_gains || []);
   } else {
-    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : [];
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
   }
 
   // Filter records
@@ -3576,7 +3576,7 @@ function renderGainsSection() {
         const m = r.month;
         const mIdx = months.indexOf(m);
         if (mIdx !== -1) {
-          catTotals['ST'][mIdx] += (r.oil_bopd || 0);
+          catTotals['ST'][mIdx] += (r.difference || 0);
         }
       }
     }
@@ -3644,7 +3644,7 @@ function renderGainsSection() {
             } else {
               if (r.complex === cx) {
                 const mIdx = months.indexOf(r.month);
-                if (mIdx !== -1) cxMonthly[mIdx] += (r.oil_bopd || 0);
+                if (mIdx !== -1) cxMonthly[mIdx] += (r.difference || 0);
               }
             }
           }
@@ -3710,10 +3710,10 @@ function renderGainsSection() {
         <th>Month</th>
         <th>Complex</th>
         <th>Well</th>
-        <th>Reservoir</th>
         <th>Well Class</th>
-        <th>Oil (BOPD)</th>
-        <th>Liquid Rate (BLPD)</th>
+        <th>Baseline (Apr-26)</th>
+        <th>Current Oil</th>
+        <th>Difference (Gain/Loss)</th>
       `;
       tbody.innerHTML = '';
       filtered.forEach(r => {
@@ -3722,10 +3722,10 @@ function renderGainsSection() {
           <td>${r.month}</td>
           <td><strong>${r.complex}</strong></td>
           <td>${r.well}</td>
-          <td>${r.reservoir || '-'}</td>
           <td>${r.well_class || '-'}</td>
-          <td style="color: var(--oil); font-weight: 600;">${(r.oil_bopd || 0).toLocaleString()}</td>
-          <td>${(r.liquid_rate || 0).toLocaleString()}</td>
+          <td>${(r.oil_baseline || 0).toLocaleString()}</td>
+          <td style="color: var(--oil); font-weight: 600;">${(r.oil_current || 0).toLocaleString()}</td>
+          <td style="color: ${r.difference >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${(r.difference || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
       });
