@@ -3543,8 +3543,8 @@ function renderGainsSection() {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
   }
 
-  const startDate = document.getElementById('gainStartDate')?.value || document.getElementById('start')?.value || '';
-  const endDate = document.getElementById('gainEndDate')?.value || document.getElementById('end')?.value || '';
+  const tableStartDate = document.getElementById('gainStartDate')?.value || '';
+  const tableEndDate = document.getElementById('gainEndDate')?.value || '';
 
   // Month mapping helper: 'Apr-26' -> '2026-04'
   const monthNameToYM = (mStr) => {
@@ -3579,19 +3579,19 @@ function renderGainsSection() {
       if (!txt.includes(searchTxt)) return false;
     }
 
-    // Date range filtering
-    if (startDate || endDate) {
+    // Table date range filtering (independent of top-right global date range)
+    if (tableStartDate || tableEndDate) {
       if (subCatToggle === 'new') {
         const pYM = parsePutOnProdToYM(r.put_on_production || '');
         if (pYM) {
-          if (startDate && pYM < startDate.substring(0, 7)) return false;
-          if (endDate && pYM > endDate.substring(0, 7)) return false;
+          if (tableStartDate && pYM < tableStartDate.substring(0, 7)) return false;
+          if (tableEndDate && pYM > tableEndDate.substring(0, 7)) return false;
         }
       } else {
         const mYM = monthNameToYM(r.month || '');
         if (mYM) {
-          if (startDate && mYM < startDate.substring(0, 7)) return false;
-          if (endDate && mYM > endDate.substring(0, 7)) return false;
+          if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
+          if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
         }
       }
     }
