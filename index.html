@@ -3695,8 +3695,9 @@ function renderGainsSection() {
       if (subCatToggle === 'new') {
         const monthly = r.monthly || {};
         months.forEach((m, i) => {
-          if (monthly[m]) {
-            catTotals[t][i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+          const val = monthly[m] !== undefined ? monthly[m] : 0;
+          if (val) {
+            catTotals[t][i] += (isGain ? val : Math.abs(val));
           }
         });
       } else {
@@ -3770,8 +3771,9 @@ function renderGainsSection() {
             if (subCatToggle === 'new') {
               const monthly = r.monthly || {};
               months.forEach((m, i) => {
-                if (monthly[m]) {
-                  cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+                const val = monthly[m] !== undefined ? monthly[m] : 0;
+                if (val) {
+                  cxMonthly[i] += (isGain ? val : Math.abs(val));
                 }
               });
             } else {
