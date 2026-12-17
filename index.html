@@ -1029,8 +1029,8 @@
         <button class="btn btn-secondary" id="btnLossSec" onclick="switchGainSection('losses')">Well-wise Losses</button>
         <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
           <select id="gainSubCatToggle" class="date-input" onchange="renderGainsSection()">
-            <option value="new">New Inputs (Input Gains.xlsx)</option>
-            <option value="base">Base Wells (Test data.xlsx)</option>
+            <option value="new">New Inputs</option>
+            <option value="base">Base Wells</option>
           </select>
         </div>
       </div>
@@ -1039,24 +1039,26 @@
       <div id="gainsSectionContainer">
         <div class="kpis">
           <div class="kpi" style="border-left: 4px solid #10b981;">
-            <div class="kpi-label">Total New Input Wells</div>
+            <div class="kpi-label" id="gainKpiLabel1">Total well strings with Gain</div>
             <div class="kpi-value" id="gainKpiWells">0</div>
           </div>
           <div class="kpi" style="border-left: 4px solid #0284c7;">
-            <div class="kpi-label">Total Initial Gain</div>
-            <div class="kpi-value" id="gainKpiInitial">0.0 <span class="kpi-unit">BOPD</span></div>
+            <div class="kpi-label" id="gainKpiLabel2">Highest gain complex</div>
+            <div class="kpi-value" id="gainKpiInitial" style="font-size: 16px;">—</div>
           </div>
           <div class="kpi" style="border-left: 4px solid #0891b2;">
-            <div class="kpi-label">Active Categories</div>
-            <div class="kpi-value">DEV, ST, WOJ</div>
+            <div class="kpi-label" id="gainKpiLabel3">Total Gain (BOPD)</div>
+            <div class="kpi-value" id="gainKpiTotalVal">0.0 <span class="kpi-unit">BOPD</span></div>
           </div>
         </div>
 
-        <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
-          MH Asset Month-wise Trend by Category (DEV, ST, WOJ)
-        </div>
-        <div class="chart-box" style="margin-bottom: 16px;">
-          <div class="chart-wrap" style="height: 240px;"><canvas id="gainCategoryTrendChart"></canvas></div>
+        <div id="catTrendCard" style="margin-bottom: 16px;">
+          <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
+            MH Asset Month-wise Trend by Category (DEV, ST, WOJ)
+          </div>
+          <div class="chart-box" style="margin-bottom: 16px;">
+            <div class="chart-wrap" style="height: 240px;"><canvas id="gainCategoryTrendChart"></canvas></div>
+          </div>
         </div>
 
         <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
