@@ -1024,108 +1024,82 @@
 
     <!-- GAINS -->
     <div class="tab-panel" id="gains">
-      <div class="kpis">
-        <div class="kpi" style="border-left: 4px solid #10b981;">
-          <div class="kpi-label" id="label-oil-gain">Total Oil Gain (Bbls)</div>
-          <div class="kpi-value" id="gainKpiOil">0.0 <span class="kpi-unit">Bbls</span></div>
-        </div>
-        <div class="kpi" style="border-left: 4px solid #0284c7;">
-          <div class="kpi-label" id="label-gas-gain">Total Gas Gain (MMSCM)</div>
-        <div class="kpi-value" id="gainKpiGas">0.000 <span class="kpi-unit">MMSCM</span></div>
-        </div>
-        <div class="kpi" style="border-left: 4px solid #0891b2;">
-          <div class="kpi-label" id="label-wi-gain">Total WI Gain (Bbls)</div>
-          <div class="kpi-value" id="gainKpiWi">0.0 <span class="kpi-unit">Bbls</span></div>
+      <div style="display: flex; gap: 10px; margin-bottom: 14px; border-bottom: 2px solid var(--border); padding-bottom: 8px;">
+        <button class="btn" id="btnGainSec" onclick="switchGainSection('gains')" style="background: var(--accent);">Well-wise Gains</button>
+        <button class="btn btn-secondary" id="btnLossSec" onclick="switchGainSection('losses')">Well-wise Losses</button>
+        <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
+          <select id="gainSubCatToggle" class="date-input" onchange="renderGainsSection()">
+            <option value="new">New Inputs (Input Gains.xlsx)</option>
+            <option value="base">Base Wells (Test data.xlsx)</option>
+          </select>
         </div>
       </div>
 
-      <!-- Complex-wise Gain Trends -->
-      <div style="margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--text); border-bottom: 2px solid var(--border); padding-bottom: 8px;">
-        Complex-wise Gain Trends
+      <!-- GAINS SECTION -->
+      <div id="gainsSectionContainer">
+        <div class="kpis">
+          <div class="kpi" style="border-left: 4px solid #10b981;">
+            <div class="kpi-label">Total New Input Wells</div>
+            <div class="kpi-value" id="gainKpiWells">0</div>
+          </div>
+          <div class="kpi" style="border-left: 4px solid #0284c7;">
+            <div class="kpi-label">Total Initial Gain</div>
+            <div class="kpi-value" id="gainKpiInitial">0.0 <span class="kpi-unit">BOPD</span></div>
+          </div>
+          <div class="kpi" style="border-left: 4px solid #0891b2;">
+            <div class="kpi-label">Active Categories</div>
+            <div class="kpi-value">DEV, ST, WOJ</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
+          MH Asset Month-wise Trend by Category (DEV, ST, WOJ)
+        </div>
+        <div class="chart-box" style="margin-bottom: 16px;">
+          <div class="chart-wrap" style="height: 240px;"><canvas id="gainCategoryTrendChart"></canvas></div>
+        </div>
+
+        <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
+          Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16, WIN)
+        </div>
+        <div class="charts-row" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;" id="gainComplexChartsRow">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <span>Well Records (<span id="gainTableCount">0</span>)</span>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 200px;" oninput="renderGainsSection()">
+              <select id="gainTypeFilter" class="date-input" onchange="renderGainsSection()">
+                <option value="">All Types (DEV, ST, WOJ)</option>
+                <option value="NEW">DEV (NEW)</option>
+                <option value="ST">ST</option>
+                <option value="WOJ">WOJ</option>
+              </select>
+              <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
+                <option value="">All Complexes</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr id="gainTableHead">
+                  <th>Complex</th>
+                  <th>Well</th>
+                  <th>Type</th>
+                  <th>Well Class</th>
+                  <th>Put on Production</th>
+                  <th>Initial Gain (BOPD)</th>
+                </tr>
+              </thead>
+              <tbody id="gainTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
-      <div class="charts-row" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;">
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>MHN Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxMHNGain', 'MHN_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxMHNGain"></canvas></div>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>NQO Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxNQOGain', 'NQO_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxNQOGain"></canvas></div>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>SHP Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxSHPGain', 'SHP_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxSHPGain"></canvas></div>
-        </div>
-      </div>
-
-      <div class="charts-row" style="grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px;">
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>ICP Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxICPGain', 'ICP_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxICPGain"></canvas></div>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>CL-7 Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxCL7Gain', 'CL7_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxCL7Gain"></canvas></div>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title" style="font-size: 11px;">
-            <span>SHP + WO-16 Gain</span>
-            <button class="export-btn" onclick="exportChartData('cxSHPWO16Gain', 'SHP_WO16_Gain')" title="Export"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="cxSHPWO16Gain"></canvas></div>
-        </div>
-      </div>
-
-      <!-- Gain Records Table -->
-      <div class="table-wrap">
-        <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span>Gain Records (<span id="gainTableCount">0</span>)</span>
-            <button class="export-btn" onclick="exportGainTableData()" title="Export to Excel"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="gainSearch" placeholder="Search wells, remarks..." class="date-input" style="width: 220px;">
-            <select id="gainCatFilter" class="date-input"><option value="">All Metrics</option><option value="Oil">Oil Gain</option><option value="Gas">Gas Gain</option><option value="WI">WI Gain</option></select>
-            <select id="gainCplxFilter" class="date-input"><option value="">All Complexes</option></select>
-          </div>
-        </div>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Complex</th>
-                <th>Well</th>
-                <th>Metric</th>
-                <th>Gain Qty</th>
-                <th>Remarks</th>
-                <th>Short Remarks</th>
-              </tr>
-            </thead>
-            <tbody id="gainTableBody"></tbody>
-          </table>
-        </div>
-      </div>
     </div>
 
   </div>
@@ -3485,19 +3459,280 @@ async function loadGains() {
   }
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-  updateProductionDateLabels();
+let gainsLossesRawData = null;
+let currentGainSection = 'gains'; // 'gains' or 'losses'
 
-  // Calculate yesterday's date (one day before current date)
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const defaultDate = yesterday.toISOString().split('T')[0];
+function switchGainSection(sec) {
+  currentGainSection = sec;
+  const btnGain = document.getElementById('btnGainSec');
+  const btnLoss = document.getElementById('btnLossSec');
+  if (sec === 'gains') {
+    btnGain.style.background = 'var(--accent)';
+    btnGain.className = 'btn';
+    btnLoss.style.background = '';
+    btnLoss.className = 'btn btn-secondary';
+  } else {
+    btnLoss.style.background = 'var(--accent)';
+    btnLoss.className = 'btn';
+    btnGain.style.background = '';
+    btnGain.className = 'btn btn-secondary';
+  }
+  renderGainsSection();
+}
 
-  // Calculate 1 month prior to yesterday
-  const oneMonthAgo = new Date(yesterday);
-  oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-  const startDate = oneMonthAgo.toISOString().split('T')[0];
+async function loadGains() {
+  if (!gainsLossesRawData) {
+    try {
+      const res = await fetch('gains_losses_complete_data.json?v=20261217');
+      gainsLossesRawData = await res.json();
+      console.log('Loaded gains_losses_complete_data.json:', gainsLossesRawData);
+
+      // Populate complex dropdowns
+      const cplxSet = new Set();
+      const records = [...(gainsLossesRawData.new_input_gains || []), ...(gainsLossesRawData.new_input_losses || [])];
+      records.forEach(r => { if (r.complex) cplxSet.add(r.complex); });
+
+      const cplxSel = document.getElementById('gainCplxFilter');
+      if (cplxSel) {
+        cplxSel.innerHTML = '<option value="">All Complexes</option>';
+        Array.from(cplxSet).sort().forEach(cx => {
+          const opt = document.createElement('option');
+          opt.value = cx; opt.textContent = cx;
+          cplxSel.appendChild(opt);
+        });
+      }
+    } catch (e) {
+      console.error('Failed to load gains_losses_complete_data.json:', e);
+    }
+  }
+  renderGainsSection();
+}
+
+let gainCategoryChartInstance = null;
+const gainComplexChartInstances = [];
+
+function renderGainsSection() {
+  if (!gainsLossesRawData) return;
+  const subCatToggle = document.getElementById('gainSubCatToggle')?.value || 'new';
+  const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
+  const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
+  const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
+
+  const isGain = (currentGainSection === 'gains');
+  let rawRecords = [];
+  if (isGain) {
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_wells || []);
+  } else {
+    rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : [];
+  }
+
+  // Filter records
+  const filtered = rawRecords.filter(r => {
+    const cx = r.complex || '';
+    const well = r.well || '';
+    const typ = r.type || '';
+    if (cplxFilter && cx !== cplxFilter) return false;
+    if (typeFilter && typ !== typeFilter) return false;
+    if (searchTxt) {
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      if (!txt.includes(searchTxt)) return false;
+    }
+    return true;
+  });
+
+  // Update KPIs
+  const wellsCount = filtered.length;
+  let totalInitGain = 0;
+  if (subCatToggle === 'new') {
+    filtered.forEach(r => {
+      totalInitGain += isGain ? (r.initial_gain || 0) : (r.loss_value || 0);
+    });
+  } else {
+    filtered.forEach(r => {
+      totalInitGain += (r.oil_bopd || 0);
+    });
+  }
+
+  document.getElementById('gainKpiWells').textContent = wellsCount.toLocaleString();
+  document.getElementById('gainKpiInitial').innerHTML = `${totalInitGain.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">${isGain ? 'BOPD' : 'Bbls'}</span>`;
+  document.getElementById('gainTableCount').textContent = wellsCount.toLocaleString();
+
+  // Render Month-wise Category Trend Chart (DEV, ST, WOJ)
+  const months = gainsLossesRawData.months || [];
+  const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
+
+  filtered.forEach(r => {
+    const t = r.type || 'ST';
+    if (catTotals[t]) {
+      if (subCatToggle === 'new') {
+        const monthly = r.monthly || {};
+        months.forEach((m, i) => {
+          if (monthly[m]) {
+            catTotals[t][i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+          }
+        });
+      } else {
+        // Base wells by month
+        const m = r.month;
+        const mIdx = months.indexOf(m);
+        if (mIdx !== -1) {
+          catTotals['ST'][mIdx] += (r.oil_bopd || 0);
+        }
+      }
+    }
+  });
+
+  const catCanvas = document.getElementById('gainCategoryTrendChart');
+  if (catCanvas) {
+    if (gainCategoryChartInstance) gainCategoryChartInstance.destroy();
+    gainCategoryChartInstance = new Chart(catCanvas, {
+      type: 'bar',
+      data: {
+        labels: months,
+        datasets: [
+          { label: 'DEV (NEW)', data: catTotals['NEW'], backgroundColor: '#10b981', borderRadius: 3 },
+          { label: 'ST', data: catTotals['ST'], backgroundColor: '#0284c7', borderRadius: 3 },
+          { label: 'WOJ', data: catTotals['WOJ'], backgroundColor: '#d97706', borderRadius: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } }
+        },
+        scales: {
+          x: { stacked: true, ticks: { font: { size: 9 } }, grid: { display: false } },
+          y: { stacked: true, ticks: { font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.06)' }, beginAtZero: true }
+        },
+        animation: { duration: 0 }
+      }
+    });
+  }
+
+  // Render Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16, WIN)
+  const complexesList = ['MHN', 'NQO', 'BHS', 'SCA', 'SHP', 'ICP', 'CL-7', 'WO-16', 'WIN'];
+  const rowContainer = document.getElementById('gainComplexChartsRow');
+  if (rowContainer) {
+    rowContainer.innerHTML = '';
+    gainComplexChartInstances.forEach(ch => { if (ch) ch.destroy(); });
+    gainComplexChartInstances.length = 0;
+
+    complexesList.forEach(cx => {
+      const box = document.createElement('div');
+      box.className = 'chart-box';
+      box.innerHTML = `
+        <div class="chart-title" style="font-size: 11px;">
+          <span>${cx} ${isGain ? 'Gain' : 'Loss'}</span>
+        </div>
+        <div class="chart-wrap chart-wrap-sm"><canvas id="gainCx-${cx}"></canvas></div>
+      `;
+      rowContainer.appendChild(box);
+
+      const cxCanvas = document.getElementById(`gainCx-${cx}`);
+      if (cxCanvas) {
+        const cxMonthly = Array(months.length).fill(0);
+        filtered.forEach(r => {
+          if (r.complex === cx) {
+            if (subCatToggle === 'new') {
+              const monthly = r.monthly || {};
+              months.forEach((m, i) => {
+                if (monthly[m]) {
+                  cxMonthly[i] += (isGain ? monthly[m] : Math.abs(monthly[m]));
+                }
+              });
+            } else {
+              if (r.complex === cx) {
+                const mIdx = months.indexOf(r.month);
+                if (mIdx !== -1) cxMonthly[mIdx] += (r.oil_bopd || 0);
+              }
+            }
+          }
+        });
+
+        const ch = new Chart(cxCanvas, {
+          type: 'bar',
+          data: {
+            labels: months,
+            datasets: [{
+              label: cx,
+              data: cxMonthly,
+              backgroundColor: isGain ? '#10b981' : '#dc2626',
+              borderRadius: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { font: { size: 7 } }, grid: { display: false } },
+              y: { ticks: { font: { size: 8 } }, grid: { color: 'rgba(0,0,0,0.06)' }, beginAtZero: true }
+            },
+            animation: { duration: 0 }
+          }
+        });
+        gainComplexChartInstances.push(ch);
+      }
+    });
+  }
+
+  // Render Table
+  const tbody = document.getElementById('gainTableBody');
+  const theadHead = document.getElementById('gainTableHead');
+  if (tbody && theadHead) {
+    if (subCatToggle === 'new') {
+      theadHead.innerHTML = `
+        <th>Complex</th>
+        <th>Well</th>
+        <th>Type</th>
+        <th>Well Class</th>
+        <th>Put on Production</th>
+        <th>Initial Gain (BOPD)</th>
+        <th>Gain/Loss Inception</th>
+      `;
+      tbody.innerHTML = '';
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${r.complex}</strong></td>
+          <td>${r.well}</td>
+          <td><span class="badge badge-active">${r.type}</span></td>
+          <td>${r.well_class || '-'}</td>
+          <td>${r.put_on_production || '-'}</td>
+          <td style="color: var(--oil); font-weight: 600;">${(r.initial_gain || 0).toLocaleString()}</td>
+          <td style="color: ${r.gain_loss_inception >= 0 ? 'var(--success)' : 'var(--danger)'};">${(r.gain_loss_inception || 0).toLocaleString()}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } else {
+      theadHead.innerHTML = `
+        <th>Month</th>
+        <th>Complex</th>
+        <th>Well</th>
+        <th>Reservoir</th>
+        <th>Well Class</th>
+        <th>Oil (BOPD)</th>
+        <th>Liquid Rate (BLPD)</th>
+      `;
+      tbody.innerHTML = '';
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.month}</td>
+          <td><strong>${r.complex}</strong></td>
+          <td>${r.well}</td>
+          <td>${r.reservoir || '-'}</td>
+          <td>${r.well_class || '-'}</td>
+          <td style="color: var(--oil); font-weight: 600;">${(r.oil_bopd || 0).toLocaleString()}</td>
+          <td>${(r.liquid_rate || 0).toLocaleString()}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+  }
+}
+
 
   const startEl = document.getElementById('start');
   const endEl = document.getElementById('end');
