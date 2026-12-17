@@ -1072,7 +1072,11 @@
           <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <span>Well Records (<span id="gainTableCount">0</span>)</span>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 200px;" oninput="renderGainsSection()">
+              <span style="font-size: 11px; color: var(--text-muted);">From:</span>
+              <input type="date" id="gainStartDate" class="date-input" title="From Date" onchange="renderGainsSection()">
+              <span style="font-size: 11px; color: var(--text-muted);">To:</span>
+              <input type="date" id="gainEndDate" class="date-input" title="To Date" onchange="renderGainsSection()">
+              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 160px;" oninput="renderGainsSection()">
               <select id="gainTypeFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Types (DEV, ST, WOJ)</option>
                 <option value="NEW">DEV (NEW)</option>
@@ -3539,8 +3543,8 @@ function renderGainsSection() {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
   }
 
-  const startDate = document.getElementById('start')?.value || '';
-  const endDate = document.getElementById('end')?.value || '';
+  const startDate = document.getElementById('gainStartDate')?.value || document.getElementById('start')?.value || '';
+  const endDate = document.getElementById('gainEndDate')?.value || document.getElementById('end')?.value || '';
 
   // Month mapping helper: 'Apr-26' -> '2026-04'
   const monthNameToYM = (mStr) => {
@@ -3774,7 +3778,7 @@ function renderGainsSection() {
         <th>Well Class</th>
         <th>Put on Production</th>
         <th>Initial Gain (BOPD)</th>
-        <th>Gain/Loss Inception</th>
+        <th>Gain/Loss since inception</th>
       `;
       tbody.innerHTML = '';
       filtered.forEach(r => {
