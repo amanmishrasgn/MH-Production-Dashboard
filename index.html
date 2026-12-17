@@ -1053,8 +1053,9 @@
         </div>
 
         <div id="catTrendCard" style="margin-bottom: 16px;">
-          <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
-            MH Asset Month-wise Trend by Category (DEV, ST, WOJ)
+          <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text); display: flex; justify-content: space-between; align-items: center;">
+            <span>MH Asset Month-wise Trend by Category (DEV, ST, WOJ)</span>
+            <button class="export-btn" onclick="exportChartData('gainCategoryTrendChart', 'Category_Trend')" title="Export to Excel"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
           </div>
           <div class="chart-box" style="margin-bottom: 16px;">
             <div class="chart-wrap" style="height: 240px;"><canvas id="gainCategoryTrendChart"></canvas></div>
