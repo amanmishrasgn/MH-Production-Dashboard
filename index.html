@@ -3703,27 +3703,44 @@ function renderGainsSection() {
 
   const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
 
-  chartRecords.forEach(r => {
-    const t = r.type || 'ST';
-    if (catTotals[t]) {
-      if (subCatToggle === 'new') {
-        const monthly = r.monthly || {};
-        months.forEach((m, i) => {
-          const val = monthly[m] !== undefined ? monthly[m] : 0;
-          if (val) {
-            catTotals[t][i] += (isGain ? val : Math.abs(val));
+  if (subCatToggle === 'new' && isGain && gainsLossesRawData.summary_table) {
+    const summaryRows = gainsLossesRawData.summary_table;
+    const newRow = summaryRows.find(r => r && r[0] && r[0].includes('NEW - Initial Gain'));
+    const stRow = summaryRows.find(r => r && r[0] && r[0].includes('ST - Initial Gain'));
+    const wojRow = summaryRows.find(r => r && r[0] && r[0].includes('WOJ - Initial Gain'));
+
+    const monthsList = gainsLossesRawData.months || [];
+    months.forEach((mStr, i) => {
+      const mIdx = monthsList.indexOf(mStr);
+      if (mIdx !== -1) {
+        if (newRow && newRow[2 + mIdx] != null) catTotals['NEW'][i] = Number(newRow[2 + mIdx]);
+        if (stRow && stRow[2 + mIdx] != null) catTotals['ST'][i] = Number(stRow[2 + mIdx]);
+        if (wojRow && wojRow[2 + mIdx] != null) catTotals['WOJ'][i] = Number(wojRow[2 + mIdx]);
+      }
+    });
+  } else {
+    chartRecords.forEach(r => {
+      const t = r.type || 'ST';
+      if (catTotals[t]) {
+        if (subCatToggle === 'new') {
+          const monthly = r.monthly || {};
+          months.forEach((m, i) => {
+            const val = monthly[m] !== undefined ? monthly[m] : 0;
+            if (val) {
+              catTotals[t][i] += (isGain ? val : Math.abs(val));
+            }
+          });
+        } else {
+          // Base wells by month
+          const m = r.month;
+          const mIdx = months.indexOf(m);
+          if (mIdx !== -1) {
+            catTotals['ST'][mIdx] += (r.difference || 0);
           }
-        });
-      } else {
-        // Base wells by month
-        const m = r.month;
-        const mIdx = months.indexOf(m);
-        if (mIdx !== -1) {
-          catTotals['ST'][mIdx] += (r.difference || 0);
         }
       }
-    }
-  });
+    });
+  }
 
   const catCanvas = document.getElementById('gainCategoryTrendChart');
   if (catCanvas) {
