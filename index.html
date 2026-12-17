@@ -3625,8 +3625,25 @@ function renderGainsSection() {
   document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
   document.getElementById('gainTableCount').textContent = wellsCount.toLocaleString();
 
-  // Render Month-wise Category Trend Chart (DEV, ST, WOJ)
-  const months = gainsLossesRawData.months || [];
+  // Determine which months have actual data across filtered records
+  const allMonths = gainsLossesRawData.months || [];
+  const activeMonthIndices = new Set();
+
+  filtered.forEach(r => {
+    if (subCatToggle === 'new') {
+      const monthly = r.monthly || {};
+      allMonths.forEach((m, i) => {
+        if (monthly[m]) activeMonthIndices.add(i);
+      });
+    } else {
+      const mIdx = allMonths.indexOf(r.month);
+      if (mIdx !== -1) activeMonthIndices.add(mIdx);
+    }
+  });
+
+  const activeIndicesArr = Array.from(activeMonthIndices).sort((a, b) => a - b);
+  const months = activeIndicesArr.length > 0 ? activeIndicesArr.map(i => allMonths[i]) : ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26'];
+
   const catTotals = { 'NEW': Array(months.length).fill(0), 'ST': Array(months.length).fill(0), 'WOJ': Array(months.length).fill(0) };
 
   filtered.forEach(r => {
