@@ -3736,11 +3736,11 @@ function renderGainsSection() {
       const t = r.type || 'ST';
       if (catTotals[t]) {
         if (subCatToggle === 'new') {
-          const monthly = r.monthly || {};
+          const monthlyLosses = r.monthly_losses || {};
           months.forEach((m, i) => {
-            const val = monthly[m] !== undefined ? monthly[m] : 0;
+            const val = monthlyLosses[m] || 0;
             if (val) {
-              catTotals[t][i] += (isGain ? val : Math.abs(val));
+              catTotals[t][i] += val;
             }
           });
         } else {
@@ -3813,11 +3813,21 @@ function renderGainsSection() {
         chartRecords.forEach(r => {
           if (r.complex === cx) {
             if (subCatToggle === 'new') {
-              const pMonth = parsePutOnProdToMonthName(r.put_on_production);
-              const mIdx = months.indexOf(pMonth);
-              if (mIdx !== -1) {
-                const val = isGain ? (r.initial_gain || 0) : Math.abs(r.gain_loss_inception || 0);
-                if (val > 0) cxMonthly[mIdx] += val;
+              if (isGain) {
+                const pMonth = parsePutOnProdToMonthName(r.put_on_production);
+                const mIdx = months.indexOf(pMonth);
+                if (mIdx !== -1) {
+                  const val = r.initial_gain || 0;
+                  if (val > 0) cxMonthly[mIdx] += val;
+                }
+              } else {
+                const monthlyLosses = r.monthly_losses || {};
+                months.forEach((m, i) => {
+                  const val = monthlyLosses[m] || 0;
+                  if (val) {
+                    cxMonthly[i] += val;
+                  }
+                });
               }
             } else {
               if (r.complex === cx) {

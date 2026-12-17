@@ -67,10 +67,21 @@ for r in range(15, ws_gains.max_row + 1):
 
     if first_gain is not None and first_gain > 0:
         new_input_gains.append(record)
-    if gain_loss_val < 0:
-        loss_record = dict(record)
-        loss_record['loss_value'] = abs(gain_loss_val)
-        new_input_losses.append(loss_record)
+
+    # Check for month-wise losses (drop below initial starting value)
+    if first_gain is not None and first_gain > 0:
+        monthly_losses = {}
+        has_loss = False
+        for m, val in monthly.items():
+            if val < first_gain:
+                drop = first_gain - val
+                if drop > 0:
+                    monthly_losses[m] = drop
+                    has_loss = True
+        if has_loss:
+            loss_record = dict(record)
+            loss_record['monthly_losses'] = monthly_losses
+            new_input_losses.append(loss_record)
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
