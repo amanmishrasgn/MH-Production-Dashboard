@@ -3804,6 +3804,7 @@ function renderGainsSection() {
               months.forEach((m, i) => {
                 const val = monthly[m] !== undefined ? monthly[m] : 0;
                 if (val) {
+                  // For new input gains, if initial_gain is present, take initial_gain in put_on_production month, and subsequent monthly values or 0
                   cxMonthly[i] += (isGain ? val : Math.abs(val));
                 }
               });
