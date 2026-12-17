@@ -25,9 +25,15 @@ for r in range(15, ws_gains.max_row + 1):
     cx_norm = complex_raw.split('/')[0].strip()
     if cx_norm in ['SHW', 'MNW', 'WIS', 'ICW']:
         cx_norm = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx_norm, cx_norm)
+    elif cx_norm in ['BHN', 'B-SERIES']:
+        cx_norm = 'MHN'
+    elif cx_norm in ['WO-16 CLUSTER', 'WO-16']:
+        cx_norm = 'WO-16'
+    elif cx_norm in ['CLUSTER-7', 'CL-7']:
+        cx_norm = 'CL-7'
 
     well = str(ws_gains.cell(r, 2).value).strip()
-    typ = str(ws_gains.cell(r, 3).value).strip() # NEW, ST, WOJ
+    typ = str(ws_gains.cell(r, 3).value).strip()
     well_class = str(ws_gains.cell(r, 4).value or '').strip()
     put_on_prod = ws_gains.cell(r, 5).value
     if hasattr(put_on_prod, 'strftime'):
@@ -68,8 +74,21 @@ for r in range(15, ws_gains.max_row + 1):
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
-print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with >= 25 BOPD threshold)...")
+print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with >= 25 BOPD threshold & correct mapping)...")
 wb_test = openpyxl.load_workbook(test_data_path, data_only=True)
+
+def map_complex(p_platform):
+    s = str(p_platform or 'MH').upper()
+    if 'SHP' in s or 'SHW' in s: return 'SHP'
+    if 'MHN' in s or 'MNW' in s or 'BHN' in s or 'B-SERIES' in s or 'BHE' in s: return 'MHN'
+    if 'NQO' in s: return 'NQO'
+    if 'BHS' in s or 'WIS' in s: return 'BHS'
+    if 'SCA' in s: return 'SCA'
+    if 'ICP' in s or 'ICW' in s: return 'ICP'
+    if 'CL-7' in s or 'CLUSTER-7' in s or 'FPSO' in s: return 'CL-7'
+    if 'WO-16' in s: return 'WO-16'
+    if 'WIN' in s: return 'WIN'
+    return s.split('/')[0].split('_')[0].strip()
 
 # 1. Load Apr-26 baseline (excluding WI wells)
 ws_apr = wb_test['Apr-26']
@@ -77,13 +96,11 @@ baseline = {}
 for r in range(2, ws_apr.max_row + 1):
     well = ws_apr.cell(r, 4).value
     w_class = ws_apr.cell(r, 5).value
-    platform = ws_apr.cell(r, 3).value or ws_apr.cell(r, 1).value
+    platform = ws_apr.cell(r, 1).value or ws_apr.cell(r, 3).value
     oil = ws_apr.cell(r, 9).value
     if well and str(w_class).strip() != 'WI':
         w_str = str(well).strip()
-        cx = str(platform or 'MH').split('/')[0].strip()
-        if cx in ['SHW', 'MNW', 'WIS', 'ICW']:
-            cx = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx, cx)
+        cx = map_complex(platform)
         baseline[w_str] = {
             'complex': cx,
             'well_class': str(w_class or '').strip(),
@@ -102,7 +119,7 @@ for m in months:
     for r in range(2, ws.max_row + 1):
         well = ws.cell(r, 4).value
         w_class = ws.cell(r, 5).value
-        platform = ws.cell(r, 3).value or ws.cell(r, 1).value
+        platform = ws.cell(r, 1).value or ws.cell(r, 3).value
         oil = ws.cell(r, 9).value
 
         if not well or str(w_class).strip() == 'WI':
@@ -113,13 +130,10 @@ for m in months:
             oil_base = baseline[w_str]['oil_apr']
             diff = oil_val - oil_base
 
-            # Apply 25 BOPD filter threshold
             if abs(diff) < 25.0:
                 continue
 
-            cx = str(platform or 'MH').split('/')[0].strip()
-            if cx in ['SHW', 'MNW', 'WIS', 'ICW']:
-                cx = {'SHW': 'SHP', 'MNW': 'MHN', 'WIS': 'BHS', 'ICW': 'ICP'}.get(cx, cx)
+            cx = map_complex(platform)
 
             record = {
                 'month': m,
@@ -137,7 +151,13 @@ for m in months:
 
 print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records (>= 25 BOPD).")
 
+summary_rows = []
+for r in range(4, 13):
+    row_vals = [ws_gains.cell(r, c).value for c in range(1, 15)]
+    summary_rows.append(row_vals)
+
 output_data = {
+    'summary_table': summary_rows,
     'new_input_gains': new_input_gains,
     'new_input_losses': new_input_losses,
     'base_well_gains': base_well_gains,
@@ -149,4 +169,4 @@ out_json = Path("gains_losses_complete_data.json")
 with open(out_json, 'w', encoding='utf-8') as f:
     json.dump(output_data, f, ensure_ascii=False, separators=(',', ':'))
 
-print(f"Successfully generated {out_json} with 25 BOPD threshold!")
+print(f"Successfully generated {out_json} with mapped complex names!")
