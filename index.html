@@ -3501,7 +3501,7 @@ function switchGainSection(sec) {
 async function loadGains() {
   if (!gainsLossesRawData) {
     try {
-      const res = await fetch('gains_losses_complete_data.json?v=20261217');
+      const res = await fetch('gains_losses_complete_data.json?v=20261218b');
       gainsLossesRawData = await res.json();
       console.log('Loaded gains_losses_complete_data.json:', gainsLossesRawData);
 
