@@ -68,7 +68,6 @@ for r in range(15, ws_gains.max_row + 1):
     if first_gain is not None and first_gain > 0:
         new_input_gains.append(record)
 
-    # Check for month-wise losses (month-over-month decrease from previous month to current month)
     if monthly:
         all_months_order = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
         sorted_months = sorted([m for m in monthly.keys() if m in all_months_order], key=lambda m: all_months_order.index(m))
@@ -93,7 +92,7 @@ for r in range(15, ws_gains.max_row + 1):
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
-print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with >= 25 BOPD threshold & correct mapping)...")
+print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with monthly breakdown)...")
 wb_test = openpyxl.load_workbook(test_data_path, data_only=True)
 
 def map_complex(p_platform):
@@ -109,66 +108,85 @@ def map_complex(p_platform):
     if 'WIN' in s: return 'WIN'
     return s.split('/')[0].split('_')[0].strip()
 
-# 1. Load Apr-26 baseline (excluding WI wells)
-ws_apr = wb_test['Apr-26']
-baseline = {}
-for r in range(2, ws_apr.max_row + 1):
-    well = ws_apr.cell(r, 4).value
-    w_class = ws_apr.cell(r, 5).value
-    platform = ws_apr.cell(r, 1).value or ws_apr.cell(r, 3).value
-    oil = ws_apr.cell(r, 9).value
-    if well and str(w_class).strip() != 'WI':
-        w_str = str(well).strip()
-        cx = map_complex(platform)
-        baseline[w_str] = {
-            'complex': cx,
-            'well_class': str(w_class or '').strip(),
-            'oil_apr': float(oil) if oil else 0.0
-        }
+sheet_names = wb_test.sheetnames # ['Apr-26', 'May-26', ...]
+# Normalize sheet names to standard month names if needed
+sheet_map = {}
+for s in sheet_names:
+    s_norm = s.replace('June', 'Jun-26').replace('July', 'Jul-26')
+    if '-' not in s_norm:
+        s_norm = f"{s_norm}-26"
+    sheet_map[s] = s_norm
 
-print(f"Loaded {len(baseline)} baseline wells from Apr-26 (excluding WI).")
+# Load all sheet data per well
+base_wells_dict = {}
 
-# 2. Compare subsequent months (May-26 to Mar-27) against Apr-26 baseline with >= 25 BOPD threshold
-base_well_gains = []
-base_well_losses = []
+for s_name in sheet_names:
+    ws = wb_test[s_name]
+    m_label = {'Apr-26': 'Apr-26', 'May-26': 'May-26', 'June-26': 'Jun-26', 'Jun': 'Jun-26', 'July-26': 'Jul-26', 'July': 'Jul-26', 'Aug-26': 'Aug-26', 'Sep-26': 'Sep-26', 'Oct-26': 'Oct-26', 'Nov-26': 'Nov-26', 'Dec-26': 'Dec-26', 'Jan-27': 'Jan-27', 'Feb-27': 'Feb-27', 'Mar-27': 'Mar-27'}.get(s_name, s_name)
+    if s_name == 'June-26' or s_name == 'June': m_label = 'Jun-26'
+    if s_name == 'July-26' or s_name == 'July': m_label = 'Jul-26'
 
-months = wb_test.sheetnames[1:] # May-26 onwards
-for m in months:
-    ws = wb_test[m]
     for r in range(2, ws.max_row + 1):
         well = ws.cell(r, 4).value
         w_class = ws.cell(r, 5).value
-        platform = ws.cell(r, 1).value or ws.cell(r, 3).value
-        oil = ws.cell(r, 9).value
-
         if not well or str(w_class).strip() == 'WI':
             continue
         w_str = str(well).strip()
-        if w_str in baseline:
-            oil_val = float(oil) if oil else 0.0
-            oil_base = baseline[w_str]['oil_apr']
-            diff = oil_val - oil_base
+        platform = ws.cell(r, 1).value or ws.cell(r, 3).value
+        cx = map_complex(platform)
 
-            if abs(diff) < 25.0:
-                continue
+        liq = ws.cell(r, 7).value
+        water = ws.cell(r, 8).value
+        oil = ws.cell(r, 9).value
+        gas = ws.cell(r, 11).value
 
-            cx = map_complex(platform)
-
-            record = {
-                'month': m,
+        if w_str not in base_wells_dict:
+            base_wells_dict[w_str] = {
                 'complex': cx,
                 'well': w_str,
                 'well_class': str(w_class or '').strip(),
-                'oil_baseline': oil_base,
-                'oil_current': oil_val,
-                'difference': abs(diff)
+                'monthly_data': {}
             }
-            if diff > 0:
-                base_well_gains.append(record)
-            elif diff < 0:
-                base_well_losses.append(record)
 
-print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records (>= 25 BOPD).")
+        base_wells_dict[w_str]['monthly_data'][m_label] = {
+            'liquid': float(liq) if liq is not None and isinstance(liq, (int, float)) else 0.0,
+            'water_content': float(water) if water is not None and isinstance(water, (int, float)) else 0.0,
+            'oil': float(oil) if oil is not None and isinstance(oil, (int, float)) else 0.0,
+            'gas': float(gas) if gas is not None and isinstance(gas, (int, float)) else 0.0
+        }
+
+base_well_gains = []
+base_well_losses = []
+
+all_months = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
+
+for w_str, w_info in base_wells_dict.items():
+    m_data = w_info['monthly_data']
+    baseline_oil = m_data.get('Apr-26', {}).get('oil', 0.0)
+
+    for m in all_months:
+        if m == 'Apr-26':
+            continue
+        if m in m_data:
+            oil_curr = m_data[m]['oil']
+            diff = oil_curr - baseline_oil
+            if abs(diff) >= 25.0:
+                record = {
+                    'month': m,
+                    'complex': w_info['complex'],
+                    'well': w_str,
+                    'well_class': w_info['well_class'],
+                    'oil_baseline': baseline_oil,
+                    'oil_current': oil_curr,
+                    'difference': abs(diff),
+                    'monthly_data': m_data
+                }
+                if diff > 0:
+                    base_well_gains.append(record)
+                elif diff < 0:
+                    base_well_losses.append(record)
+
+print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records with full monthly breakdown.")
 
 summary_rows = []
 for r in range(4, 13):
@@ -181,11 +199,11 @@ output_data = {
     'new_input_losses': new_input_losses,
     'base_well_gains': base_well_gains,
     'base_well_losses': base_well_losses,
-    'months': ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
+    'months': all_months
 }
 
 out_json = Path("gains_losses_complete_data.json")
 with open(out_json, 'w', encoding='utf-8') as f:
     json.dump(output_data, f, ensure_ascii=False, separators=(',', ':'))
 
-print(f"Successfully generated {out_json} with mapped complex names!")
+print(f"Successfully generated {out_json} with comprehensive base well monthly data!")

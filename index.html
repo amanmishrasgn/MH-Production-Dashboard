@@ -3965,17 +3965,25 @@ function renderGainsSection() {
         tbody.appendChild(tr);
       });
     } else {
+      const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
+      let baseMonthThs = allMonths.map(m => `<th>${m}<br><span style="font-size:9px; font-weight:normal;">Liq/Oil/Gas/Water</span></th>`).join('');
       theadHead.innerHTML = `
         <th>Month</th>
         <th>Complex</th>
         <th>Well</th>
         <th>Well Class</th>
         <th>Baseline (Apr-26)</th>
-        <th>Current Oil</th>
+        ${baseMonthThs}
         <th>Difference (Gain/Loss)</th>
       `;
       tbody.innerHTML = '';
       filteredForTable.forEach(r => {
+        const mData = r.monthly_data || {};
+        let baseMonthTds = allMonths.map(m => {
+          const d = mData[m];
+          if (!d) return `<td>-</td>`;
+          return `<td style="font-size: 10px;">${d.liquid.toFixed(0)} / ${d.oil.toFixed(0)} / ${d.gas.toFixed(0)} / ${d.water_content.toFixed(1)}%</td>`;
+        }).join('');
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${r.month}</td>
@@ -3983,7 +3991,7 @@ function renderGainsSection() {
           <td>${r.well}</td>
           <td>${r.well_class || '-'}</td>
           <td>${(r.oil_baseline || 0).toLocaleString()}</td>
-          <td style="color: var(--oil); font-weight: 600;">${(r.oil_current || 0).toLocaleString()}</td>
+          ${baseMonthTds}
           <td style="color: ${r.difference >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${(r.difference || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
