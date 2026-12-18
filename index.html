@@ -3909,6 +3909,8 @@ function renderGainsSection() {
   const theadHead = document.getElementById('gainTableHead');
   if (tbody && theadHead) {
     if (subCatToggle === 'new') {
+      const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
+      let monthThs = allMonths.map(m => `<th>${m}</th>`).join('');
       theadHead.innerHTML = `
         <th>Complex</th>
         <th>Well</th>
@@ -3916,10 +3918,13 @@ function renderGainsSection() {
         <th>Well Class</th>
         <th>Put on Production</th>
         <th>Initial Gain (BOPD)</th>
+        ${monthThs}
         <th>Gain/Loss since inception</th>
       `;
       tbody.innerHTML = '';
       filteredForTable.forEach(r => {
+        const monthly = r.monthly || {};
+        let monthTds = allMonths.map(m => `<td>${monthly[m] !== undefined ? monthly[m].toLocaleString() : '-'}</td>`).join('');
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${r.complex}</strong></td>
@@ -3928,6 +3933,7 @@ function renderGainsSection() {
           <td>${r.well_class || '-'}</td>
           <td>${r.put_on_production || '-'}</td>
           <td style="color: var(--oil); font-weight: 600;">${(r.initial_gain || 0).toLocaleString()}</td>
+          ${monthTds}
           <td style="color: ${r.gain_loss_inception >= 0 ? 'var(--success)' : 'var(--danger)'};">${(r.gain_loss_inception || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
@@ -4030,9 +4036,13 @@ async function exportGainTableData() {
 
   let exportData = [];
   if (subCatToggle === 'new') {
-    exportData = [['Complex', 'Well', 'Type', 'Well Class', 'Put on Production', 'Initial Gain (BOPD)', 'Gain/Loss since inception']];
+    const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
+    let headerRow = ['Complex', 'Well', 'Type', 'Well Class', 'Put on Production', 'Initial Gain (BOPD)', ...allMonths, 'Gain/Loss since inception'];
+    exportData = [headerRow];
     filtered.forEach(r => {
-      exportData.push([r.complex, r.well, r.type, r.well_class || '', r.put_on_production || '', r.initial_gain || 0, r.gain_loss_inception || 0]);
+      const monthly = r.monthly || {};
+      let monthVals = allMonths.map(m => monthly[m] !== undefined ? monthly[m] : '');
+      exportData.push([r.complex, r.well, r.type, r.well_class || '', r.put_on_production || '', r.initial_gain || 0, ...monthVals, r.gain_loss_inception || 0]);
     });
   } else {
     exportData = [['Month', 'Complex', 'Well', 'Well Class', 'Baseline (Apr-26)', 'Current Oil', 'Difference (Gain/Loss)']];
