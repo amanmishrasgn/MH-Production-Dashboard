@@ -1063,7 +1063,7 @@
         </div>
 
         <div style="margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--text);">
-          Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16, WIN)
+          Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16)
         </div>
         <div class="charts-row" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;" id="gainComplexChartsRow">
           <!-- Populated dynamically -->
@@ -3822,8 +3822,8 @@ function renderGainsSection() {
     setupChartContextMenu('gainCategoryTrendChart');
   }
 
-  // Render Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16, WIN)
-  const complexesList = ['MHN', 'NQO', 'BHS', 'SCA', 'SHP', 'ICP', 'CL-7', 'WO-16', 'WIN'];
+  // Render Complex-wise Trends (MHN, NQO, BHS, SCA, SHP, ICP, CL-7, WO-16)
+  const complexesList = ['MHN', 'NQO', 'BHS', 'SCA', 'SHP', 'ICP', 'CL-7', 'WO-16'];
   const rowContainer = document.getElementById('gainComplexChartsRow');
   if (rowContainer) {
     rowContainer.innerHTML = '';
