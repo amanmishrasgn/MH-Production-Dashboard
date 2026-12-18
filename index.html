@@ -3966,7 +3966,7 @@ function renderGainsSection() {
       });
     } else {
       const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-      let baseMonthThs = allMonths.map(m => `<th>${m}<br><span style="font-size:9px; font-weight:normal;">Liq/Oil/Gas/Water</span></th>`).join('');
+      let baseMonthThs = allMonths.map(m => `<th>${m} Liq</th><th>${m} Oil</th><th>${m} Gas</th><th>${m} Water%</th>`).join('');
       theadHead.innerHTML = `
         <th>Month</th>
         <th>Complex</th>
@@ -3981,8 +3981,8 @@ function renderGainsSection() {
         const mData = r.monthly_data || {};
         let baseMonthTds = allMonths.map(m => {
           const d = mData[m];
-          if (!d) return `<td>-</td>`;
-          return `<td style="font-size: 10px;">${d.liquid.toFixed(0)} / ${d.oil.toFixed(0)} / ${d.gas.toFixed(0)} / ${d.water_content.toFixed(1)}%</td>`;
+          if (!d) return `<td>-</td><td>-</td><td>-</td><td>-</td>`;
+          return `<td>${d.liquid.toFixed(0)}</td><td>${d.oil.toFixed(0)}</td><td>${d.gas.toFixed(0)}</td><td>${d.water_content.toFixed(1)}%</td>`;
         }).join('');
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -4079,9 +4079,24 @@ async function exportGainTableData() {
       exportData.push([r.complex, r.well, r.type, r.well_class || '', r.put_on_production || '', r.initial_gain || 0, ...monthVals, r.gain_loss_inception || 0]);
     });
   } else {
-    exportData = [['Month', 'Complex', 'Well', 'Well Class', 'Baseline (Apr-26)', 'Current Oil', 'Difference (Gain/Loss)']];
+    const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
+    let baseHeaders = [];
+    allMonths.forEach(m => {
+      baseHeaders.push(`${m} Liq`, `${m} Oil`, `${m} Gas`, `${m} Water%`);
+    });
+    exportData = [['Month', 'Complex', 'Well', 'Well Class', 'Baseline (Apr-26)', ...baseHeaders, 'Difference (Gain/Loss)']];
     filtered.forEach(r => {
-      exportData.push([r.month, r.complex, r.well, r.well_class || '', r.oil_baseline || 0, r.oil_current || 0, r.difference || 0]);
+      const mData = r.monthly_data || {};
+      let baseRowVals = [];
+      allMonths.forEach(m => {
+        const d = mData[m];
+        if (d) {
+          baseRowVals.push(d.liquid, d.oil, d.gas, d.water_content);
+        } else {
+          baseRowVals.push('', '', '', '');
+        }
+      });
+      exportData.push([r.month, r.complex, r.well, r.well_class || '', r.oil_baseline || 0, ...baseRowVals, r.difference || 0]);
     });
   }
 
