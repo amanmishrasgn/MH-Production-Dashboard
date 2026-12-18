@@ -150,7 +150,7 @@ for s_name in sheet_names:
 
         base_wells_dict[w_str]['monthly_data'][m_label] = {
             'liquid': float(liq) if liq is not None and isinstance(liq, (int, float)) else 0.0,
-            'water_content': float(water) if water is not None and isinstance(water, (int, float)) else 0.0,
+            'water_content': float(str(water).strip()) if water is not None and str(water).strip().replace('.', '', 1).isdigit() else 0.0,
             'oil': float(oil) if oil is not None and isinstance(oil, (int, float)) else 0.0,
             'gas': float(gas) if gas is not None and isinstance(gas, (int, float)) else 0.0
         }
