@@ -1090,6 +1090,12 @@
               <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Complexes</option>
               </select>
+              <select id="gainMetricFilter" class="date-input" onchange="renderGainsSection()" title="Select Metric">
+                <option value="oil">Oil (BOPD)</option>
+                <option value="liquid">Liquid (BLPD)</option>
+                <option value="gas">Gas (M3/Day)</option>
+                <option value="water">Water (%)</option>
+              </select>
             </div>
           </div>
           <div class="table-scroll">
@@ -3965,8 +3971,10 @@ function renderGainsSection() {
         tbody.appendChild(tr);
       });
     } else {
+      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+      const metricLabelMap = { 'oil': 'Oil (BOPD)', 'liquid': 'Liquid (BLPD)', 'gas': 'Form Gas (M3/Day)', 'water': 'Water Content (%)' };
       const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-      let baseMonthThs = allMonths.map(m => `<th>${m} Liq</th><th>${m} Oil</th><th>${m} Gas</th><th>${m} Water%</th>`).join('');
+      let baseMonthThs = allMonths.map(m => `<th>${m}</th>`).join('');
       theadHead.innerHTML = `
         <th>Month</th>
         <th>Complex</th>
@@ -3974,15 +3982,20 @@ function renderGainsSection() {
         <th>Well Class</th>
         <th>Baseline (Apr-26)</th>
         ${baseMonthThs}
-        <th>Difference (Gain/Loss)</th>
+        <th>Difference (${metricLabelMap[metric]})</th>
       `;
       tbody.innerHTML = '';
       filteredForTable.forEach(r => {
         const mData = r.monthly_data || {};
         let baseMonthTds = allMonths.map(m => {
           const d = mData[m];
-          if (!d) return `<td>-</td><td>-</td><td>-</td><td>-</td>`;
-          return `<td>${d.liquid.toFixed(0)}</td><td>${d.oil.toFixed(0)}</td><td>${d.gas.toFixed(0)}</td><td>${d.water_content.toFixed(1)}%</td>`;
+          if (!d) return `<td>-</td>`;
+          let val = 0;
+          if (metric === 'oil') val = d.oil;
+          else if (metric === 'liquid') val = d.liquid;
+          else if (metric === 'gas') val = d.gas;
+          else if (metric === 'water') val = d.water_content;
+          return `<td>${val !== undefined && val !== null ? (metric === 'water' ? val.toFixed(1) + '%' : val.toLocaleString(undefined, {maximumFractionDigits:1})) : '-'}</td>`;
         }).join('');
         const tr = document.createElement('tr');
         tr.innerHTML = `
