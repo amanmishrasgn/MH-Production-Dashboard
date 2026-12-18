@@ -3682,7 +3682,14 @@ function renderGainsSection() {
           val = r.initial_gain || 0;
         } else {
           const monthlyLosses = r.monthly_losses || {};
-          val = Object.values(monthlyLosses).reduce((a, b) => a + b, 0);
+          let recordLossSum = 0;
+          Object.keys(monthlyLosses).forEach(mStr => {
+            const mYM = monthNameToYM(mStr);
+            if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+              recordLossSum += monthlyLosses[mStr];
+            }
+          });
+          val = recordLossSum;
         }
       } else {
         val = r.difference || 0;
@@ -3695,7 +3702,19 @@ function renderGainsSection() {
     const cx = r.complex || 'Other';
     let val = 0;
     if (subCatToggle === 'new') {
-      val = isGain ? (r.initial_gain || 0) : (r.loss_value || 0);
+      if (isGain) {
+        val = r.initial_gain || 0;
+      } else {
+        const monthlyLosses = r.monthly_losses || {};
+        let recordLossSum = 0;
+        Object.keys(monthlyLosses).forEach(mStr => {
+          const mYM = monthNameToYM(mStr);
+          if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+            recordLossSum += monthlyLosses[mStr];
+          }
+        });
+        val = recordLossSum;
+      }
     } else {
       val = r.difference || 0;
     }

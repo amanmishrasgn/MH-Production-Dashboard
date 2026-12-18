@@ -68,16 +68,24 @@ for r in range(15, ws_gains.max_row + 1):
     if first_gain is not None and first_gain > 0:
         new_input_gains.append(record)
 
-    # Check for month-wise losses (drop below initial starting value)
-    if first_gain is not None and first_gain > 0:
+    # Check for month-wise losses (month-over-month decrease from previous month to current month)
+    if monthly:
+        all_months_order = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
+        sorted_months = sorted([m for m in monthly.keys() if m in all_months_order], key=lambda m: all_months_order.index(m))
+
         monthly_losses = {}
         has_loss = False
-        for m, val in monthly.items():
-            if val < first_gain:
-                drop = first_gain - val
+        for i in range(1, len(sorted_months)):
+            prev_m = sorted_months[i-1]
+            curr_m = sorted_months[i]
+            prev_val = monthly[prev_m]
+            curr_val = monthly[curr_m]
+            if curr_val < prev_val:
+                drop = prev_val - curr_val
                 if drop > 0:
-                    monthly_losses[m] = drop
+                    monthly_losses[curr_m] = drop
                     has_loss = True
+
         if has_loss:
             loss_record = dict(record)
             loss_record['monthly_losses'] = monthly_losses
