@@ -3661,11 +3661,18 @@ function renderGainsSection() {
   let totalGainLossVal = 0;
   const complexTotals = {};
 
+  const allMonthsList = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
+  const activeRangeMonths = allMonthsList.filter(mStr => {
+    const mYM = monthNameToYM(mStr);
+    if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
+    if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
+    return true;
+  });
+
   if (subCatToggle === 'new' && isGain && gainsLossesRawData.summary_table) {
     const summaryRows = gainsLossesRawData.summary_table;
     const totalRow = summaryRows.find(r => r && r[0] && r[0].includes('TOTAL INITIAL GAIN (BOPD)'));
-    const monthsList = gainsLossesRawData.months || [];
-    monthsList.forEach((mStr, idx) => {
+    allMonthsList.forEach((mStr, idx) => {
       const mYM = monthNameToYM(mStr);
       if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
         const val = totalRow ? totalRow[2 + idx] : null;
@@ -3681,15 +3688,15 @@ function renderGainsSection() {
         if (isGain) {
           val = r.initial_gain || 0;
         } else {
-          const monthlyLosses = r.monthly_losses || {};
-          let recordLossSum = 0;
-          Object.keys(monthlyLosses).forEach(mStr => {
-            const mYM = monthNameToYM(mStr);
-            if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-              recordLossSum += monthlyLosses[mStr];
+          const monthly = r.monthly || {};
+          const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+          if (availableInActiveRange.length >= 2) {
+            const startVal = monthly[availableInActiveRange[0]];
+            const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+            if (endVal < startVal) {
+              val = startVal - endVal;
             }
-          });
-          val = recordLossSum;
+          }
         }
       } else {
         val = r.difference || 0;
@@ -3705,15 +3712,15 @@ function renderGainsSection() {
       if (isGain) {
         val = r.initial_gain || 0;
       } else {
-        const monthlyLosses = r.monthly_losses || {};
-        let recordLossSum = 0;
-        Object.keys(monthlyLosses).forEach(mStr => {
-          const mYM = monthNameToYM(mStr);
-          if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-            recordLossSum += monthlyLosses[mStr];
+        const monthly = r.monthly || {};
+        const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        if (availableInActiveRange.length >= 2) {
+          const startVal = monthly[availableInActiveRange[0]];
+          const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+          if (endVal < startVal) {
+            val = startVal - endVal;
           }
-        });
-        val = recordLossSum;
+        }
       }
     } else {
       val = r.difference || 0;
