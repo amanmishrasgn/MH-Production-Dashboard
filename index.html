@@ -2317,32 +2317,12 @@ async function onProdDateChange() {
   updateProductionDateLabels();
   const prodDate = document.getElementById('prodDate').value;
 
-  // Fetch data for this specific date
-  const summary = await fetchAPI('/dashboard/summary', {start_date: prodDate, end_date: prodDate});
-  if (summary && (summary.production || (summary.data && summary.data.production))) {
-    const prod = summary.production || summary.data.production;
-    document.getElementById('kpi-oil').innerHTML = `${Math.round(prod.total_oil_bopd).toLocaleString()} <span class="kpi-unit">BOPD</span>`;
-    document.getElementById('kpi-gas').innerHTML = `${prod.total_gas_mmscm.toFixed(1)} <span class="kpi-unit">MMSCMD</span>`;
-    document.getElementById('kpi-wi').innerHTML = `${Math.round(prod.total_wi_bwpd).toLocaleString()} <span class="kpi-unit">BWPD</span>`;
-
-    const oilPerf = prod.oil_performance_percent || 0;
-    const gasPerf = prod.gas_performance_percent || 0;
-    document.getElementById('kpi-oil-perf').innerHTML = `Performance: ${oilPerf.toFixed(1)}%`;
-    document.getElementById('kpi-oil-perf').className = oilPerf >= 100 ? 'kpi-change up' : (oilPerf >= 90 ? 'kpi-change' : 'kpi-change down');
-    document.getElementById('kpi-gas-perf').innerHTML = `Performance: ${gasPerf.toFixed(1)}%`;
-    document.getElementById('kpi-gas-perf').className = gasPerf >= 100 ? 'kpi-change up' : (gasPerf >= 90 ? 'kpi-change' : 'kpi-change down');
-  }
-
-  // Reload complex-wise chart for the new date
-  if (typeof loadComplexWiseProduction === 'function') {
-    await loadComplexWiseProduction();
-  }
-
   const endEl = document.getElementById('end');
   if (endEl) {
     endEl.value = prodDate;
   }
 
+  if (typeof loadOverview === 'function') await loadOverview();
   if (typeof filterAndRenderLosses === 'function') filterAndRenderLosses();
   if (typeof loadFlare === 'function') loadFlare();
   if (typeof renderGainsSection === 'function') renderGainsSection();
