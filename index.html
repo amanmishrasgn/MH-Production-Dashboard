@@ -3272,10 +3272,7 @@ async function loadFlare() {
         options: opts({
           plugins: {
             tooltip: {
-              callbacks: {
-                title: ctx => 'Date: ' + ctx[0].label,
-                label: ctx => `Total Flare: ${ctx.parsed.y.toFixed(4)} MMSCMD`
-              }
+              enabled: false
             }
           }
         })
@@ -3318,10 +3315,7 @@ async function loadFlare() {
         options: opts({
           plugins: {
             tooltip: {
-              callbacks: {
-                title: ctx => 'Date: ' + ctx[0].label,
-                label: ctx => `${cx.label} Flare: ${ctx.parsed.y.toFixed(4)} MMSCMD`
-              }
+              enabled: false
             }
           }
         })
