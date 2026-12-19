@@ -1193,7 +1193,27 @@ const opts = (extra = {}) => Object.assign({
   plugins: {
     legend: { display: false },
     tooltip: {
-      enabled: false
+      enabled: true,
+      backgroundColor: isDark() ? 'rgba(30,30,30,0.95)' : 'rgba(255,255,255,0.95)',
+      titleColor: isDark() ? '#fff' : '#000',
+      bodyColor: isDark() ? '#fff' : '#000',
+      borderColor: isDark() ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+      borderWidth: 1,
+      padding: 12,
+      displayColors: true,
+      callbacks: {
+        title: function(context) {
+          return 'Date: ' + context[0].label;
+        },
+        label: function(context) {
+          let label = context.dataset.label || '';
+          if (label) {
+            label += ': ';
+          }
+          label += context.parsed.y.toLocaleString();
+          return label;
+        }
+      }
     }
   },
   scales: {
@@ -3272,7 +3292,10 @@ async function loadFlare() {
         options: opts({
           plugins: {
             tooltip: {
-              enabled: false
+              callbacks: {
+                title: context => 'Date: ' + context[0].label,
+                label: context => `Total Flare: ${context.parsed.y.toFixed(4)} MMSCMD`
+              }
             }
           }
         })
@@ -3315,7 +3338,10 @@ async function loadFlare() {
         options: opts({
           plugins: {
             tooltip: {
-              enabled: false
+              callbacks: {
+                title: context => 'Date: ' + context[0].label,
+                label: context => `${cx.label} Flare: ${context.parsed.y.toFixed(4)} MMSCMD`
+              }
             }
           }
         })
