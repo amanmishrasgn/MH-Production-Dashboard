@@ -3279,7 +3279,7 @@ async function loadFlare() {
         data: {
           labels: formattedDates,
           datasets: [{
-            label: 'Total Flare (MMSCM)',
+            label: 'Total Flare',
             data: totalVals,
             borderColor: '#ea580c',
             backgroundColor: 'rgba(234, 88, 12, 0.12)',
@@ -3289,25 +3289,16 @@ async function loadFlare() {
             pointRadius: 0
           }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
+        options: opts({
           plugins: {
-            legend: { display: false },
             tooltip: {
               callbacks: {
-                label: function(ctx) {
-                  return `${ctx.label}: ${ctx.parsed.y.toFixed(4)} MMSCM`;
-                }
+                title: ctx => 'Date: ' + ctx[0].label,
+                label: ctx => `Total Flare: ${ctx.parsed.y.toFixed(4)} MMSCMD`
               }
             }
-          },
-          scales: {
-            x: { ticks: { color: '#000', font: { size: 8 } }, grid: { color: 'rgba(0,0,0,0.06)' } },
-            y: { ticks: { color: '#000', font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.06)' }, beginAtZero: true }
-          },
-          animation: { duration: 0 }
-        }
+          }
+        })
       });
     }
 
@@ -3334,7 +3325,7 @@ async function loadFlare() {
         data: {
           labels: formattedDates,
           datasets: [{
-            label: `${cx.label} Flare`,
+            label: cx.label,
             data: vals,
             borderColor: cx.color,
             backgroundColor: cx.color + '18',
@@ -3344,25 +3335,16 @@ async function loadFlare() {
             pointRadius: 0
           }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
+        options: opts({
           plugins: {
-            legend: { display: false },
             tooltip: {
               callbacks: {
-                label: function(ctx) {
-                  return `${ctx.label}: ${ctx.parsed.y.toFixed(4)} MMSCM`;
-                }
+                title: ctx => 'Date: ' + ctx[0].label,
+                label: ctx => `${cx.label} Flare: ${ctx.parsed.y.toFixed(4)} MMSCMD`
               }
             }
-          },
-          scales: {
-            x: { ticks: { color: '#000', font: { size: 7 } }, grid: { color: 'rgba(0,0,0,0.06)' } },
-            y: { ticks: { color: '#000', font: { size: 8 } }, grid: { color: 'rgba(0,0,0,0.06)' }, beginAtZero: true }
-          },
-          animation: { duration: 0 }
-        }
+          }
+        })
       });
     });
   }
