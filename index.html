@@ -3279,7 +3279,7 @@ async function loadFlare() {
         data: {
           labels: formattedDates,
           datasets: [{
-            label: 'Total Flare',
+            label: 'Total Flare (MMSCMD)',
             data: totalVals,
             borderColor: '#ea580c',
             backgroundColor: 'rgba(234, 88, 12, 0.12)',
@@ -3289,16 +3289,7 @@ async function loadFlare() {
             pointRadius: 0
           }]
         },
-        options: opts({
-          plugins: {
-            tooltip: {
-              callbacks: {
-                title: context => 'Date: ' + context[0].label,
-                label: context => `Total Flare: ${context.parsed.y.toFixed(4)} MMSCMD`
-              }
-            }
-          }
-        })
+        options: opts()
       });
     }
 
@@ -3325,7 +3316,7 @@ async function loadFlare() {
         data: {
           labels: formattedDates,
           datasets: [{
-            label: cx.label,
+            label: `${cx.label} Flare (MMSCMD)`,
             data: vals,
             borderColor: cx.color,
             backgroundColor: cx.color + '18',
@@ -3335,16 +3326,7 @@ async function loadFlare() {
             pointRadius: 0
           }]
         },
-        options: opts({
-          plugins: {
-            tooltip: {
-              callbacks: {
-                title: context => 'Date: ' + context[0].label,
-                label: context => `${cx.label} Flare: ${context.parsed.y.toFixed(4)} MMSCMD`
-              }
-            }
-          }
-        })
+        options: opts()
       });
     });
   }
