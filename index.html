@@ -2353,6 +2353,11 @@ async function onProdDateChange() {
   if (activePanel && activePanel.id === 'flare' && typeof loadFlare === 'function') {
     loadFlare();
   }
+
+  // If Gains tab is active, refresh gains view
+  if (activePanel && activePanel.id === 'gains' && typeof renderGainsSection === 'function') {
+    renderGainsSection();
+  }
 }
 
 function onDateRangeChange() {
