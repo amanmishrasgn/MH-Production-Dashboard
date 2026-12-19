@@ -1193,27 +1193,7 @@ const opts = (extra = {}) => Object.assign({
   plugins: {
     legend: { display: false },
     tooltip: {
-      enabled: true,
-      backgroundColor: isDark() ? 'rgba(30,30,30,0.95)' : 'rgba(255,255,255,0.95)',
-      titleColor: isDark() ? '#fff' : '#000',
-      bodyColor: isDark() ? '#fff' : '#000',
-      borderColor: isDark() ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-      borderWidth: 1,
-      padding: 12,
-      displayColors: false,
-      callbacks: {
-        title: function(context) {
-          return context[0].label;
-        },
-        label: function(context) {
-          let label = context.dataset.label || '';
-          if (label) {
-            label += ': ';
-          }
-          label += context.parsed.y.toLocaleString();
-          return label;
-        }
-      }
+      enabled: false
     }
   },
   scales: {
