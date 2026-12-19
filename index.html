@@ -548,14 +548,14 @@
     <div class="filters">
       <div class="prod-date-wrap">
         <label>Production Date:
-          <input type="date" class="date-input" id="prodDate" value="" onchange="onProdDateChange()">
+          <input type="date" class="date-input" id="prodDate" value="" oninput="onProdDateChange()" onchange="onProdDateChange()">
         </label>
       </div>
       <label style="font-size: 10px; color: var(--text-muted);">From:
-        <input type="date" class="date-input" id="start" value="" onchange="onDateRangeChange()">
+        <input type="date" class="date-input" id="start" value="" oninput="onDateRangeChange()" onchange="onDateRangeChange()">
       </label>
       <label style="font-size: 10px; color: var(--text-muted);">To:
-        <input type="date" class="date-input" id="end" value="2026-11-23" onchange="onDateRangeChange()">
+        <input type="date" class="date-input" id="end" value="2026-11-23" oninput="onDateRangeChange()" onchange="onDateRangeChange()">
       </label>
       <button class="btn" onclick="refresh()">Refresh</button>
     </div>
