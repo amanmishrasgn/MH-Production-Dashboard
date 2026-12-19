@@ -3251,6 +3251,19 @@ async function loadFlare() {
     document.getElementById('flareKpiAvg').innerHTML = `${avgTotal.toFixed(4)} <span class="kpi-unit">MMSCM/D</span>`;
     document.getElementById('flareKpiDateRange').textContent = `Cumulative: ${sumTotal.toFixed(3)} MMSCM`;
 
+    const startStr = document.getElementById('start')?.value || startDate;
+    const endStr = document.getElementById('end')?.value || endDate;
+    const formatD = (dStr) => {
+      if (!dStr) return '';
+      const p = dStr.split('-');
+      if (p.length === 3) return `${p[2]}/${p[1]}/${p[0]}`;
+      return dStr;
+    };
+    const avgLabelEl = document.getElementById('label-flare-avg');
+    if (avgLabelEl) {
+      avgLabelEl.textContent = `Average Flare - ${formatD(startStr)} to ${formatD(endStr)}`;
+    }
+
     const formattedDates = dates.map(d => {
       const dt = new Date(d);
       return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
