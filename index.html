@@ -1081,11 +1081,10 @@
               <span style="font-size: 11px; color: var(--text-muted);">To:</span>
               <input type="date" id="gainEndDate" class="date-input" title="To Date" onchange="renderGainsSection()">
               <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 160px;" oninput="renderGainsSection()">
-              <select id="gainTypeFilter" class="date-input" onchange="renderGainsSection()">
-                <option value="">All Types (DEV, ST, WOJ)</option>
-                <option value="NEW">DEV (NEW)</option>
-                <option value="ST">ST</option>
-                <option value="WOJ">WOJ</option>
+              <select id="gainStatusFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Gain/Decline">
+                <option value="">All Statuses (Gain / Decline)</option>
+                <option value="gain">Gain</option>
+                <option value="decline">Decline / Loss</option>
               </select>
               <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Complexes</option>
@@ -3577,6 +3576,8 @@ function renderGainsSection() {
   });
   if (filteredForCharts.length === 0) filteredForCharts = rawRecords;
 
+  const statusFilter = document.getElementById('gainStatusFilter')?.value || '';
+
   // Filter records specifically for the Well Records table (using table-level date range)
   const filteredForTable = tableRawRecords.filter(r => {
     const cx = r.complex || '';
@@ -3608,6 +3609,24 @@ function renderGainsSection() {
           });
           if (!hasValidMonth) return false;
         }
+      }
+    }
+
+    // Gain vs Decline status filter for Base Wells
+    if (subCatToggle === 'base' && statusFilter) {
+      const mData = r.monthly_data || {};
+      const allMonths = gainsLossesRawData.months || [];
+      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      if (validMonths.length >= 2) {
+        const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
+        const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+
+        const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
+        const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
+
+        const isDecline = endVal < startVal;
+        if (statusFilter === 'decline' && !isDecline) return false;
+        if (statusFilter === 'gain' && isDecline) return false;
       }
     }
     return true;
@@ -3938,7 +3957,6 @@ function renderGainsSection() {
         <th>Complex</th>
         <th>Well</th>
         <th>Well Class</th>
-        <th>Baseline (Apr-26)</th>
         ${baseMonthThs}
       `;
       tbody.innerHTML = '';
@@ -3971,7 +3989,6 @@ function renderGainsSection() {
           <td><strong>${r.complex}</strong></td>
           <td>${r.well}</td>
           <td>${r.well_class || '-'}</td>
-          <td>${(r.oil_baseline || 0).toLocaleString()}</td>
           ${baseMonthTds}
         `;
         tbody.appendChild(tr);
