@@ -161,12 +161,21 @@ for s_name in sheet_names:
 
 base_well_gains = []
 base_well_losses = []
+base_wells_list = []
 
 all_months = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
 
 for w_str, w_info in base_wells_dict.items():
     m_data = w_info['monthly_data']
     baseline_oil = m_data.get('Apr-26', {}).get('oil', 0.0)
+
+    base_wells_list.append({
+        'complex': w_info['complex'],
+        'well': w_str,
+        'well_class': w_info['well_class'],
+        'oil_baseline': baseline_oil,
+        'monthly_data': m_data
+    })
 
     for m in all_months:
         if m == 'Apr-26':
@@ -190,7 +199,7 @@ for w_str, w_info in base_wells_dict.items():
                 elif diff < 0:
                     base_well_losses.append(record)
 
-print(f"Extracted {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records with full monthly breakdown.")
+print(f"Extracted {len(base_wells_list)} total base wells, {len(base_well_gains)} Base Well Gain records and {len(base_well_losses)} Base Well Loss records.")
 
 summary_rows = []
 for r in range(4, 13):
@@ -201,6 +210,7 @@ output_data = {
     'summary_table': summary_rows,
     'new_input_gains': new_input_gains,
     'new_input_losses': new_input_losses,
+    'base_wells': base_wells_list,
     'base_well_gains': base_well_gains,
     'base_well_losses': base_well_losses,
     'months': all_months
