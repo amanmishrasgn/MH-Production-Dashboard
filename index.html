@@ -3926,16 +3926,26 @@ function renderGainsSection() {
       const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
       let baseMonthThs = allMonths.map(m => `<th>${m}</th>`).join('');
       theadHead.innerHTML = `
-        <th>Month</th>
         <th>Complex</th>
         <th>Well</th>
         <th>Well Class</th>
         <th>Baseline (Apr-26)</th>
         ${baseMonthThs}
-        <th>Difference (${metricLabelMap[metric]})</th>
       `;
       tbody.innerHTML = '';
+
+      const uniqueBaseWells = [];
+      const seenBaseWells = new Set();
       filteredForTable.forEach(r => {
+        if (!seenBaseWells.has(r.well)) {
+          seenBaseWells.add(r.well);
+          uniqueBaseWells.push(r);
+        }
+      });
+
+      document.getElementById('gainTableCount').textContent = uniqueBaseWells.length.toLocaleString();
+
+      uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
         let baseMonthTds = allMonths.map(m => {
           const d = mData[m];
@@ -3949,13 +3959,11 @@ function renderGainsSection() {
         }).join('');
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${r.month}</td>
           <td><strong>${r.complex}</strong></td>
           <td>${r.well}</td>
           <td>${r.well_class || '-'}</td>
           <td>${(r.oil_baseline || 0).toLocaleString()}</td>
           ${baseMonthTds}
-          <td style="color: ${r.difference >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${(r.difference || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
       });
