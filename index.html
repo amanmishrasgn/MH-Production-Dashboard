@@ -3597,11 +3597,17 @@ function renderGainsSection() {
           if (tableEndDate && pYM > tableEndDate.substring(0, 7)) return false;
         }
       } else {
-        const mYM = monthNameToYM(r.month || '');
-        if (mYM) {
-          if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
-          if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
-        }
+        const mData = r.monthly_data || {};
+        const hasValidMonth = Object.keys(mData).some(mStr => {
+          const mYM = monthNameToYM(mStr);
+          if (mYM) {
+            if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
+            if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
+            return true;
+          }
+          return false;
+        });
+        if (!hasValidMonth) return false;
       }
     }
     return true;
