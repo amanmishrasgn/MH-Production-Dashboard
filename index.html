@@ -1028,7 +1028,7 @@
         <button class="btn" id="btnGainSec" onclick="switchGainSection('gains')" style="background: var(--accent);">Well-wise Gains</button>
         <button class="btn btn-secondary" id="btnLossSec" onclick="switchGainSection('losses')">Well-wise Losses</button>
         <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
-          <select id="gainSubCatToggle" class="date-input" onchange="renderGainsSection()">
+          <select id="gainSubCatToggle" class="date-input" onchange="populateGainComplexDropdown(); renderGainsSection()">
             <option value="new">New Inputs</option>
             <option value="base">Base Wells</option>
           </select>
@@ -3445,26 +3445,41 @@ async function loadGains() {
       const res = await fetch('gains_losses_complete_data.json?v=20261218b');
       gainsLossesRawData = await res.json();
       console.log('Loaded gains_losses_complete_data.json:', gainsLossesRawData);
-
-      // Populate complex dropdowns
-      const cplxSet = new Set();
-      const records = [...(gainsLossesRawData.new_input_gains || []), ...(gainsLossesRawData.new_input_losses || [])];
-      records.forEach(r => { if (r.complex) cplxSet.add(r.complex); });
-
-      const cplxSel = document.getElementById('gainCplxFilter');
-      if (cplxSel) {
-        cplxSel.innerHTML = '<option value="">All Complexes</option>';
-        Array.from(cplxSet).sort().forEach(cx => {
-          const opt = document.createElement('option');
-          opt.value = cx; opt.textContent = cx;
-          cplxSel.appendChild(opt);
-        });
-      }
     } catch (e) {
       console.error('Failed to load gains_losses_complete_data.json:', e);
     }
   }
+  populateGainComplexDropdown();
   renderGainsSection();
+}
+
+function populateGainComplexDropdown() {
+  if (!gainsLossesRawData) return;
+  const subCatToggle = document.getElementById('gainSubCatToggle')?.value || 'new';
+  const cplxSet = new Set();
+
+  let dataset = [];
+  if (subCatToggle === 'new') {
+    dataset = [...(gainsLossesRawData.new_input_gains || []), ...(gainsLossesRawData.new_input_losses || [])];
+  } else {
+    dataset = gainsLossesRawData.base_wells || [];
+  }
+
+  dataset.forEach(r => { if (r.complex) cplxSet.add(r.complex); });
+
+  const cplxSel = document.getElementById('gainCplxFilter');
+  if (cplxSel) {
+    const currentVal = cplxSel.value;
+    cplxSel.innerHTML = '<option value="">All Complexes</option>';
+    Array.from(cplxSet).sort().forEach(cx => {
+      const opt = document.createElement('option');
+      opt.value = cx; opt.textContent = cx;
+      cplxSel.appendChild(opt);
+    });
+    if (cplxSet.has(currentVal)) {
+      cplxSel.value = currentVal;
+    }
+  }
 }
 
 let gainCategoryChartInstance = null;
