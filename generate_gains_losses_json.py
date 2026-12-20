@@ -14,6 +14,7 @@ month_cols = det_headers[5:17] # Apr-26 to Mar-27
 
 new_input_gains = []
 new_input_losses = []
+new_input_wells = set()
 
 for r in range(15, ws_gains.max_row + 1):
     c1 = ws_gains.cell(r, 1).value
@@ -33,6 +34,7 @@ for r in range(15, ws_gains.max_row + 1):
         cx_norm = 'CL-7'
 
     well = str(ws_gains.cell(r, 2).value).strip()
+    new_input_wells.add(well)
     typ = str(ws_gains.cell(r, 3).value).strip()
     well_class = str(ws_gains.cell(r, 4).value or '').strip()
     put_on_prod = ws_gains.cell(r, 5).value
@@ -132,6 +134,8 @@ for s_name in sheet_names:
         if not well or str(w_class).strip() == 'WI':
             continue
         w_str = str(well).strip()
+        if w_str in new_input_wells:
+            continue
         platform = ws.cell(r, 1).value or ws.cell(r, 3).value
         cx = map_complex(platform)
 
