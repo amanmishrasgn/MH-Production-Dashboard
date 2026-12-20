@@ -3958,6 +3958,7 @@ function renderGainsSection() {
         <th>Well</th>
         <th>Well Class</th>
         ${baseMonthThs}
+        <th>Gain/Loss (BOPD)</th>
       `;
       tbody.innerHTML = '';
 
@@ -3984,12 +3985,24 @@ function renderGainsSection() {
           else if (metric === 'water') val = d.water_content;
           return `<td>${val !== undefined && val !== null ? (metric === 'water' ? val.toFixed(1) + '%' : val.toLocaleString(undefined, {maximumFractionDigits:1})) : '-'}</td>`;
         }).join('');
+
+        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+        let variance = 0;
+        if (validMonths.length >= 2) {
+          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
+          const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
+          variance = endVal - startVal;
+        }
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${r.complex}</strong></td>
           <td>${r.well}</td>
           <td>${r.well_class || '-'}</td>
           ${baseMonthTds}
+          <td style="color: ${variance >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${variance.toLocaleString(undefined, {maximumFractionDigits:1})}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -4079,24 +4092,44 @@ async function exportGainTableData() {
       exportData.push([r.complex, r.well, r.type, r.well_class || '', r.put_on_production || '', r.initial_gain || 0, ...monthVals, r.gain_loss_inception || 0]);
     });
   } else {
+    const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
     const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-    let baseHeaders = [];
-    allMonths.forEach(m => {
-      baseHeaders.push(`${m} Liq`, `${m} Oil`, `${m} Gas`, `${m} Water%`);
-    });
-    exportData = [['Month', 'Complex', 'Well', 'Well Class', 'Baseline (Apr-26)', ...baseHeaders, 'Difference (Gain/Loss)']];
+    let baseHeaders = allMonths.map(m => m);
+    exportData = [['Complex', 'Well', 'Well Class', ...baseHeaders, 'Gain/Loss (BOPD)']];
+
+    const uniqueBaseWells = [];
+    const seenBaseWells = new Set();
     filtered.forEach(r => {
+      if (!seenBaseWells.has(r.well)) {
+        seenBaseWells.add(r.well);
+        uniqueBaseWells.push(r);
+      }
+    });
+
+    uniqueBaseWells.forEach(r => {
       const mData = r.monthly_data || {};
-      let baseRowVals = [];
-      allMonths.forEach(m => {
+      let baseRowVals = allMonths.map(m => {
         const d = mData[m];
-        if (d) {
-          baseRowVals.push(d.liquid, d.oil, d.gas, d.water_content);
-        } else {
-          baseRowVals.push('', '', '', '');
-        }
+        if (!d) return '';
+        let val = 0;
+        if (metric === 'oil') val = d.oil;
+        else if (metric === 'liquid') val = d.liquid;
+        else if (metric === 'gas') val = d.gas;
+        else if (metric === 'water') val = d.water_content;
+        return val;
       });
-      exportData.push([r.month, r.complex, r.well, r.well_class || '', r.oil_baseline || 0, ...baseRowVals, r.difference || 0]);
+
+      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      let variance = 0;
+      if (validMonths.length >= 2) {
+        const sMonth = startDate ? allMonths.find(m => monthNameToYM(m) >= startDate.substring(0, 7)) : validMonths[0];
+        const eMonth = endDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= endDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+        const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
+        const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
+        variance = endVal - startVal;
+      }
+
+      exportData.push([r.complex, r.well, r.well_class || '', ...baseRowVals, variance]);
     });
   }
 
