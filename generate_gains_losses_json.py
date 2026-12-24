@@ -2,7 +2,7 @@ import openpyxl
 import json
 from pathlib import Path
 
-input_gains_path = Path("/Users/amanmishra/Library/CloudStorage/OneDrive-OilandNaturalGasCorporationLimited/MH_Dashboard/Gains:Losses/Input Gains.xlsx")
+input_gains_path = Path("/Users/amanmishra/Library/CloudStorage/OneDrive-OilandNaturalGasCorporationLimited/MH_Dashboard/Gains:Losses/Input_Gains_Latest.xlsx")
 test_data_path = Path("/Users/amanmishra/Library/CloudStorage/OneDrive-OilandNaturalGasCorporationLimited/MH_Dashboard/Gains:Losses/Test data.xlsx")
 
 print("Processing Input Gains.xlsx...")
