@@ -3996,7 +3996,7 @@ function renderGainsSection() {
         <th>Put on Production</th>
         <th>Initial Gain (BOPD)</th>
         ${monthThs}
-        <th>Gain/Loss since inception</th>
+        <th>Gain/Loss</th>
       `;
       tbody.innerHTML = '';
 
@@ -4268,7 +4268,7 @@ async function exportGainTableData() {
   let exportData = [];
   if (subCatToggle === 'new') {
     const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-    let headerRow = ['Complex', 'Well', 'Type', 'Well Class', 'Put on Production', 'Initial Gain (BOPD)', ...allMonths, 'Gain/Loss since inception'];
+    let headerRow = ['Complex', 'Well', 'Type', 'Well Class', 'Put on Production', 'Initial Gain (BOPD)', ...allMonths, 'Gain/Loss'];
     exportData = [headerRow];
     filtered.forEach(r => {
       const monthly = r.monthly || {};
