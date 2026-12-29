@@ -1076,7 +1076,11 @@
               <button class="export-btn" onclick="exportGainTableData()" title="Export to Excel"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 180px;" oninput="renderGainsSection()">
+              <span style="font-size: 11px; color: var(--text-muted);">From:</span>
+              <input type="date" id="gainStartDate" class="date-input" title="From Date" onchange="renderGainsSection()">
+              <span style="font-size: 11px; color: var(--text-muted);">To:</span>
+              <input type="date" id="gainEndDate" class="date-input" title="To Date" onchange="renderGainsSection()">
+              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 150px;" oninput="renderGainsSection()">
               <select id="gainStatusFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Gain/Decline">
                 <option value="">All Statuses (Gain / Decline)</option>
                 <option value="gain">Gain</option>
@@ -3536,9 +3540,17 @@ function renderGainsSection() {
   const globalStartDate = document.getElementById('start')?.value || '';
   const globalEndDate = document.getElementById('end')?.value || '';
 
+  const startInput = document.getElementById('gainStartDate');
+  const endInput = document.getElementById('gainEndDate');
+  const globalStart = document.getElementById('start')?.value || '';
+  const globalEnd = document.getElementById('end')?.value || '';
+
+  if (startInput && !startInput.value && globalStart) startInput.value = globalStart;
+  if (endInput && !endInput.value && globalEnd) endInput.value = globalEnd;
+
   // Table-level date range for Well Records table
-  const tableStartDate = document.getElementById('gainStartDate')?.value || '';
-  const tableEndDate = document.getElementById('gainEndDate')?.value || '';
+  const tableStartDate = startInput?.value || globalStart || '';
+  const tableEndDate = endInput?.value || globalEnd || '';
 
   // Month mapping helper: 'Apr-26' -> '2026-04'
   const monthNameToYM = (mStr) => {
@@ -3984,6 +3996,28 @@ function renderGainsSection() {
         `;
         tbody.appendChild(tr);
       });
+
+      // Subtotal row for New Inputs table
+      let sumInitGain = 0, sumInception = 0;
+      let monthSums = Array(allMonths.length).fill(0);
+      filteredForTable.forEach(r => {
+        sumInitGain += r.initial_gain || 0;
+        sumInception += r.gain_loss_inception || 0;
+        const monthly = r.monthly || {};
+        allMonths.forEach((m, idx) => {
+          if (monthly[m]) monthSums[idx] += monthly[m];
+        });
+      });
+      let monthTotTds = monthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
+      const subTr = document.createElement('tr');
+      subTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
+      subTr.innerHTML = `
+        <td colspan="5" style="text-align: right;">Total / Subtotal:</td>
+        <td style="color: var(--oil);">${sumInitGain.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+        ${monthTotTds}
+        <td style="color: ${sumInception >= 0 ? 'var(--success)' : 'var(--danger)'};">${sumInception.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+      `;
+      tbody.appendChild(subTr);
     } else {
       const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
       const metricLabelMap = { 'oil': 'Oil (BOPD)', 'liquid': 'Liquid (BLPD)', 'gas': 'Form Gas (M3/Day)', 'water': 'Water Content (%)' };
@@ -4042,6 +4076,38 @@ function renderGainsSection() {
         `;
         tbody.appendChild(tr);
       });
+
+      // Subtotal row for Base Wells table
+      let baseMonthSums = Array(allMonths.length).fill(0);
+      let sumVariance = 0;
+      uniqueBaseWells.forEach(r => {
+        const mData = r.monthly_data || {};
+        allMonths.forEach((m, idx) => {
+          const d = mData[m];
+          if (d) {
+            let val = metric === 'oil' ? d.oil : (metric === 'liquid' ? d.liquid : (metric === 'gas' ? d.gas : d.water_content));
+            if (metric !== 'water') baseMonthSums[idx] += val;
+          }
+        });
+        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+        if (validMonths.length >= 2) {
+          const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
+          const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
+          sumVariance += (endVal - startVal);
+        }
+      });
+      let baseMonthTotTds = baseMonthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
+      if (metric === 'water') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
+      const baseSubTr = document.createElement('tr');
+      baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
+      baseSubTr.innerHTML = `
+        <td colspan="3" style="text-align: right;">Total / Subtotal:</td>
+        ${baseMonthTotTds}
+        <td style="color: ${sumVariance >= 0 ? 'var(--success)' : 'var(--danger)'};">${sumVariance.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+      `;
+      tbody.appendChild(baseSubTr);
     }
   }
 }
