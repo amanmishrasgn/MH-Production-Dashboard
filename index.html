@@ -3121,8 +3121,13 @@ function renderLossTable(filtered) {
 
   // Render all records
   let count = 0;
+  let sumOil = 0, sumGas = 0, sumWi = 0;
   filtered.forEach(r => {
     count++;
+    sumOil += r.oil || 0;
+    sumGas += r.gas || 0;
+    sumWi += r.wi || 0;
+
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${formatDateDDMMYYYY(r.date)}</td>
@@ -3136,7 +3141,20 @@ function renderLossTable(filtered) {
     `;
     tbody.appendChild(tr);
   });
-  console.log('Rendered', count, 'table rows');
+
+  // Append Subtotals Row
+  const totalTr = document.createElement('tr');
+  totalTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
+  totalTr.innerHTML = `
+    <td colspan="4" style="text-align: right;">Total / Subtotal:</td>
+    <td style="color: var(--oil);">${sumOil.toLocaleString(undefined, {maximumFractionDigits: 1})} Bbls</td>
+    <td style="color: var(--gas);">${sumGas.toLocaleString(undefined, {minimumFractionDigits: 3, maximumFractionDigits: 3})} MMSCM</td>
+    <td style="color: var(--wi);">${sumWi.toLocaleString(undefined, {maximumFractionDigits: 1})} Bbls</td>
+    <td></td>
+  `;
+  tbody.appendChild(totalTr);
+
+  console.log('Rendered', count, 'table rows with subtotals');
 }
 
 async function loadFlare() {
