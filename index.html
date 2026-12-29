@@ -3686,29 +3686,39 @@ function renderGainsSection() {
     return true;
   });
 
-  if (subCatToggle === 'new') {
+  if (subCatToggle === 'new' && isGain) {
+    filteredForCharts.forEach(r => {
+      const pYM = parsePutOnProdToYM(r.put_on_production || '');
+      let inRange = true;
+      if (globalStartDate || globalEndDate) {
+        if (!pYM) inRange = false;
+        else {
+          if (globalStartDate && pYM < globalStartDate.substring(0, 7)) inRange = false;
+          if (globalEndDate && pYM > globalEndDate.substring(0, 7)) inRange = false;
+        }
+      }
+      if (inRange) {
+        const val = r.initial_gain || 0;
+        totalGainLossVal += val;
+        const cx = r.complex || 'Other';
+        complexTotals[cx] = (complexTotals[cx] || 0) + val;
+      }
+    });
+  } else if (subCatToggle === 'new') {
     filteredForCharts.forEach(r => {
       let val = 0;
       const monthly = r.monthly || {};
       const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
-      if (availableInActiveRange.length > 0) {
-        if (isGain) {
-          // Sum values within active range
-          val = availableInActiveRange.reduce((sum, m) => sum + monthly[m], 0);
-        } else {
-          // Start vs End month drop for losses
-          if (availableInActiveRange.length >= 2) {
-            const startVal = monthly[availableInActiveRange[0]];
-            const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
-            if (endVal < startVal) {
-              val = startVal - endVal;
-            }
-          }
+      if (availableInActiveRange.length >= 2) {
+        const startVal = monthly[availableInActiveRange[0]];
+        const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+        if (endVal < startVal) {
+          val = startVal - endVal;
         }
-      } else if (isGain && (!globalStartDate && !globalEndDate)) {
-        val = r.initial_gain || 0;
       }
       totalGainLossVal += val;
+      const cx = r.complex || 'Other';
+      complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base' && isGain && gainsLossesRawData.summary_table) {
     const summaryRows = gainsLossesRawData.summary_table;
@@ -3722,35 +3732,18 @@ function renderGainsSection() {
         }
       }
     });
+    filteredForCharts.forEach(r => {
+      const cx = r.complex || 'Other';
+      complexTotals[cx] = (complexTotals[cx] || 0) + (r.difference || 0);
+    });
   } else {
     filteredForCharts.forEach(r => {
-      let val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
+      const cx = r.complex || 'Other';
+      const val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
       totalGainLossVal += val;
+      complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   }
-
-  filteredForCharts.forEach(r => {
-    const cx = r.complex || 'Other';
-    let val = 0;
-    if (subCatToggle === 'new') {
-      if (isGain) {
-        val = r.initial_gain || 0;
-      } else {
-        const monthly = r.monthly || {};
-        const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
-        if (availableInActiveRange.length >= 2) {
-          const startVal = monthly[availableInActiveRange[0]];
-          const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
-          if (endVal < startVal) {
-            val = startVal - endVal;
-          }
-        }
-      }
-    } else {
-      val = r.difference || 0;
-    }
-    complexTotals[cx] = (complexTotals[cx] || 0) + val;
-  });
 
   let highestCx = '—';
   let maxCxVal = -1;
@@ -3821,19 +3814,41 @@ function renderGainsSection() {
       const t = r.type || 'ST';
       if (catTotals[t]) {
         if (subCatToggle === 'new') {
-          const monthlyLosses = r.monthly_losses || {};
-          months.forEach((m, i) => {
-            const val = monthlyLosses[m] || 0;
-            if (val) {
-              catTotals[t][i] += val;
+          if (isGain) {
+            const pYM = parsePutOnProdToYM(r.put_on_production || '');
+            let inRange = true;
+            if (globalStartDate || globalEndDate) {
+              if (!pYM) inRange = false;
+              else {
+                if (globalStartDate && pYM < globalStartDate.substring(0, 7)) inRange = false;
+                if (globalEndDate && pYM > globalEndDate.substring(0, 7)) inRange = false;
+              }
             }
-          });
+            if (inRange) {
+              const pMonth = parsePutOnProdToMonthName(r.put_on_production);
+              const mIdx = months.indexOf(pMonth);
+              if (mIdx !== -1) {
+                catTotals[t][mIdx] += (r.initial_gain || 0);
+              }
+            }
+          } else {
+            const monthlyLosses = r.monthly_losses || {};
+            months.forEach((m, i) => {
+              const val = monthlyLosses[m] || 0;
+              if (val) {
+                catTotals[t][i] += val;
+              }
+            });
+          }
         } else {
           // Base wells by month
           const m = r.month;
-          const mIdx = months.indexOf(m);
-          if (mIdx !== -1) {
-            catTotals['ST'][mIdx] += (r.difference || 0);
+          const mYM = monthNameToYM(m);
+          if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
+            const mIdx = months.indexOf(m);
+            if (mIdx !== -1) {
+              catTotals['ST'][mIdx] += (r.difference || 0);
+            }
           }
         }
       }
