@@ -3631,11 +3631,7 @@ function renderGainsSection() {
 
     if (tableStartDate || tableEndDate) {
       if (subCatToggle === 'new') {
-        const pYM = parsePutOnProdToYM(r.put_on_production || '');
-        if (pYM) {
-          if (tableStartDate && pYM < tableStartDate.substring(0, 7)) return false;
-          if (tableEndDate && pYM > tableEndDate.substring(0, 7)) return false;
-        }
+        // Do not filter out New Input wells by put on production date in the table; let all wells show with dash for months outside range
       } else {
         const mData = r.monthly_data || {};
         if (tableStartDate || tableEndDate) {
