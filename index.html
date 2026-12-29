@@ -3991,15 +3991,9 @@ function renderGainsSection() {
   if (tbody && theadHead) {
     if (subCatToggle === 'new') {
       const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-      const tableMonths = allMonths.filter(mStr => {
-        const mYM = monthNameToYM(mStr);
-        if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
-        if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
-        return true;
-      });
-      const visibleMonths = tableMonths.length > 0 ? tableMonths : allMonths;
+      const tableMonths = allMonths;
 
-      let monthThs = visibleMonths.map(m => `<th>${m}</th>`).join('');
+      let monthThs = tableMonths.map(m => `<th>${m}</th>`).join('');
       theadHead.innerHTML = `
         <th>Complex</th>
         <th>Well</th>
@@ -4008,7 +4002,7 @@ function renderGainsSection() {
         <th>Put on Production</th>
         <th>Initial Gain (BOPD)</th>
         ${monthThs}
-        <th>Gain/Loss</th>
+        <th>Gain/Loss since inception</th>
       `;
       tbody.innerHTML = '';
 
@@ -4017,7 +4011,7 @@ function renderGainsSection() {
       const tableFiltered = filteredForTable.filter(r => {
         if (!statusFilter) return true;
         const monthly = r.monthly || {};
-        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        const available = tableMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
         if (available.length >= 2) {
           const startVal = monthly[available[0]];
           const endVal = monthly[available[available.length - 1]];
@@ -4037,16 +4031,29 @@ function renderGainsSection() {
 
       tableFiltered.forEach(r => {
         const monthly = r.monthly || {};
-        let monthTds = visibleMonths.map(m => `<td>${monthly[m] !== undefined ? monthly[m].toLocaleString() : '-'}</td>`).join('');
+        let monthTds = tableMonths.map(m => {
+          const mYM = monthNameToYM(m);
+          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          if (!inRange) return `<td>-</td>`;
+          const val = monthly[m];
+          return `<td>${val !== undefined && val !== null ? val.toLocaleString() : '-'}</td>`;
+        }).join('');
 
-        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        const activeRangeMonths = tableMonths.filter(m => {
+          const mYM = monthNameToYM(m);
+          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          return inRange && monthly[m] !== undefined && monthly[m] !== null;
+        });
+
         let rangeVariance = 0;
-        if (available.length >= 2) {
-          const startVal = monthly[available[0]];
-          const endVal = monthly[available[available.length - 1]];
+        if (activeRangeMonths.length >= 2) {
+          const startVal = monthly[activeRangeMonths[0]];
+          const endVal = monthly[activeRangeMonths[activeRangeMonths.length - 1]];
           rangeVariance = endVal - startVal;
-        } else if (available.length === 1) {
-          rangeVariance = monthly[available[0]];
+        } else if (activeRangeMonths.length === 1) {
+          rangeVariance = monthly[activeRangeMonths[0]];
+        } else {
+          rangeVariance = r.gain_loss_inception || 0;
         }
 
         const tr = document.createElement('tr');
@@ -4065,21 +4072,30 @@ function renderGainsSection() {
 
       // Subtotal row for New Inputs table
       let sumInitGain = 0, sumVarianceTotal = 0;
-      let monthSums = Array(visibleMonths.length).fill(0);
+      let monthSums = Array(tableMonths.length).fill(0);
       tableFiltered.forEach(r => {
         sumInitGain += r.initial_gain || 0;
         const monthly = r.monthly || {};
-        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
-        if (available.length >= 2) {
-          const startVal = monthly[available[0]];
-          const endVal = monthly[available[available.length - 1]];
+        const activeRangeMonths = tableMonths.filter(m => {
+          const mYM = monthNameToYM(m);
+          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          return inRange && monthly[m] !== undefined && monthly[m] !== null;
+        });
+
+        if (activeRangeMonths.length >= 2) {
+          const startVal = monthly[activeRangeMonths[0]];
+          const endVal = monthly[activeRangeMonths[activeRangeMonths.length - 1]];
           sumVarianceTotal += (endVal - startVal);
-        } else if (available.length === 1) {
-          sumVarianceTotal += monthly[available[0]];
+        } else if (activeRangeMonths.length === 1) {
+          sumVarianceTotal += monthly[activeRangeMonths[0]];
+        } else {
+          sumVarianceTotal += r.gain_loss_inception || 0;
         }
 
-        visibleMonths.forEach((m, idx) => {
-          if (monthly[m]) monthSums[idx] += monthly[m];
+        tableMonths.forEach((m, idx) => {
+          const mYM = monthNameToYM(m);
+          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          if (inRange && monthly[m]) monthSums[idx] += monthly[m];
         });
       });
       let monthTotTds = monthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
