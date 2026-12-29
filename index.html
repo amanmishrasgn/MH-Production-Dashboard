@@ -3832,13 +3832,20 @@ function renderGainsSection() {
               }
             }
           } else {
-            const monthlyLosses = r.monthly_losses || {};
-            months.forEach((m, i) => {
-              const val = monthlyLosses[m] || 0;
-              if (val) {
-                catTotals[t][i] += val;
+            const monthly = r.monthly || {};
+            const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+            if (availableInActiveRange.length >= 2) {
+              const startVal = monthly[availableInActiveRange[0]];
+              const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+              if (endVal < startVal) {
+                const drop = startVal - endVal;
+                const endM = availableInActiveRange[availableInActiveRange.length - 1];
+                const mIdx = months.indexOf(endM);
+                if (mIdx !== -1) {
+                  catTotals[t][mIdx] += drop;
+                }
               }
-            });
+            }
           }
         } else {
           // Base wells by month
@@ -3929,13 +3936,18 @@ function renderGainsSection() {
                   if (val > 0) cxMonthly[mIdx] += val;
                 }
               } else {
-                const monthlyLosses = r.monthly_losses || {};
-                months.forEach((m, i) => {
-                  const val = monthlyLosses[m] || 0;
-                  if (val) {
-                    cxMonthly[i] += val;
+                const monthly = r.monthly || {};
+                const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+                if (availableInActiveRange.length >= 2) {
+                  const startVal = monthly[availableInActiveRange[0]];
+                  const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+                  if (endVal < startVal) {
+                    const drop = startVal - endVal;
+                    const endM = availableInActiveRange[availableInActiveRange.length - 1];
+                    const mIdx = months.indexOf(endM);
+                    if (mIdx !== -1) cxMonthly[mIdx] += drop;
                   }
-                });
+                }
               }
             } else {
               if (r.complex === cx) {
