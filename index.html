@@ -3674,7 +3674,31 @@ function renderGainsSection() {
     return true;
   });
 
-  if (subCatToggle === 'new' && isGain && gainsLossesRawData.summary_table) {
+  if (subCatToggle === 'new') {
+    filteredForCharts.forEach(r => {
+      let val = 0;
+      const monthly = r.monthly || {};
+      const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+      if (availableInActiveRange.length > 0) {
+        if (isGain) {
+          // Sum values within active range
+          val = availableInActiveRange.reduce((sum, m) => sum + monthly[m], 0);
+        } else {
+          // Start vs End month drop for losses
+          if (availableInActiveRange.length >= 2) {
+            const startVal = monthly[availableInActiveRange[0]];
+            const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
+            if (endVal < startVal) {
+              val = startVal - endVal;
+            }
+          }
+        }
+      } else if (isGain && (!globalStartDate && !globalEndDate)) {
+        val = r.initial_gain || 0;
+      }
+      totalGainLossVal += val;
+    });
+  } else if (subCatToggle === 'base' && isGain && gainsLossesRawData.summary_table) {
     const summaryRows = gainsLossesRawData.summary_table;
     const totalRow = summaryRows.find(r => r && r[0] && r[0].includes('TOTAL INITIAL GAIN (BOPD)'));
     allMonthsList.forEach((mStr, idx) => {
@@ -3688,24 +3712,7 @@ function renderGainsSection() {
     });
   } else {
     filteredForCharts.forEach(r => {
-      let val = 0;
-      if (subCatToggle === 'new') {
-        if (isGain) {
-          val = r.initial_gain || 0;
-        } else {
-          const monthly = r.monthly || {};
-          const availableInActiveRange = activeRangeMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
-          if (availableInActiveRange.length >= 2) {
-            const startVal = monthly[availableInActiveRange[0]];
-            const endVal = monthly[availableInActiveRange[availableInActiveRange.length - 1]];
-            if (endVal < startVal) {
-              val = startVal - endVal;
-            }
-          }
-        }
-      } else {
-        val = r.difference || 0;
-      }
+      let val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
       totalGainLossVal += val;
     });
   }
