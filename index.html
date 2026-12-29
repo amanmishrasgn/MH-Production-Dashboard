@@ -3720,27 +3720,23 @@ function renderGainsSection() {
       const cx = r.complex || 'Other';
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
-  } else if (subCatToggle === 'base' && isGain && gainsLossesRawData.summary_table) {
-    const summaryRows = gainsLossesRawData.summary_table;
-    const totalRow = summaryRows.find(r => r && r[0] && r[0].includes('TOTAL INITIAL GAIN (BOPD)'));
-    allMonthsList.forEach((mStr, idx) => {
-      const mYM = monthNameToYM(mStr);
-      if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-        const val = totalRow ? totalRow[2 + idx] : null;
-        if (val != null && typeof val === 'number') {
-          totalGainLossVal += val;
+  } else if (subCatToggle === 'base') {
+    filteredForCharts.forEach(r => {
+      let val = 0;
+      const mData = r.monthly_data || {};
+      const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      if (availableInActiveRange.length >= 2) {
+        const startVal = mData[availableInActiveRange[0]].oil;
+        const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
+        const diff = endVal - startVal;
+        if (isGain && diff > 0) {
+          val = diff;
+        } else if (!isGain && diff < 0) {
+          val = Math.abs(diff);
         }
       }
-    });
-    filteredForCharts.forEach(r => {
-      const cx = r.complex || 'Other';
-      complexTotals[cx] = (complexTotals[cx] || 0) + (r.difference || 0);
-    });
-  } else {
-    filteredForCharts.forEach(r => {
-      const cx = r.complex || 'Other';
-      const val = subCatToggle === 'new' ? (isGain ? (r.initial_gain || 0) : (r.loss_value || 0)) : (r.difference || 0);
       totalGainLossVal += val;
+      const cx = r.complex || 'Other';
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   }
