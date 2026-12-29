@@ -3527,14 +3527,12 @@ function renderGainsSection() {
   }
 
   let rawRecords = [];
-  let tableRawRecords = [];
   if (isGain) {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_well_gains || []);
-    tableRawRecords = subCatToggle === 'new' ? rawRecords : (gainsLossesRawData.base_wells || []);
   } else {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
-    tableRawRecords = subCatToggle === 'new' ? rawRecords : (gainsLossesRawData.base_wells || []);
   }
+  let tableRawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_wells || []);
 
   // Top-right global date range for KPIs and Trends
   const globalStartDate = document.getElementById('start')?.value || '';
@@ -4212,14 +4210,12 @@ async function exportGainTableData() {
 
   const isGain = (currentGainSection === 'gains');
   let rawRecords = [];
-  let tableRawRecords = [];
   if (isGain) {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_well_gains || []);
-    tableRawRecords = subCatToggle === 'new' ? rawRecords : (gainsLossesRawData.base_wells || []);
   } else {
     rawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_losses || []) : (gainsLossesRawData.base_well_losses || []);
-    tableRawRecords = subCatToggle === 'new' ? rawRecords : (gainsLossesRawData.base_wells || []);
   }
+  let tableRawRecords = subCatToggle === 'new' ? (gainsLossesRawData.new_input_gains || []) : (gainsLossesRawData.base_wells || []);
 
   const parsePutOnProdToYM = (dStr) => {
     if (!dStr) return '';
