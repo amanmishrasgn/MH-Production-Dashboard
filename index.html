@@ -1076,11 +1076,7 @@
               <button class="export-btn" onclick="exportGainTableData()" title="Export to Excel"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAAA+klEQVR4nO3aSwrCMBSF4aOjbiBB3bmbcAc6ciRSxIq6m4iQTMSmj0Rzbzg/dFjaDxrSXgoAJwCu0NECWCBTrvDR5IY0+F/vaxHSFyEJERKLkIQIiUWItBwhwnKE/LYtgAMAox2y9/fVAbCaIQbA1d/bA8BaK2QyRjIkYLoxGOkQ+DUSMM8+jAbIN8wGSiEBc+vDaIJEMXMh73nURcA46R72mbmQpR+wqYdU82iVyNaw2O3QXqIBYsfs7tIhpoZXFFPDS6P5QKyGTpAKOdbyYbXzGPWfupMjRFqOkPlVM8RuCIlESEKExCIkIUJilR7nZIO0BRHnXD+evQAqOHQ6dRKPlQAAAABJRU5ErkJggg==" alt="Export"></button>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <span style="font-size: 11px; color: var(--text-muted);">From:</span>
-              <input type="date" id="gainStartDate" class="date-input" title="From Date" onchange="renderGainsSection()">
-              <span style="font-size: 11px; color: var(--text-muted);">To:</span>
-              <input type="date" id="gainEndDate" class="date-input" title="To Date" onchange="renderGainsSection()">
-              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 160px;" oninput="renderGainsSection()">
+              <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 180px;" oninput="renderGainsSection()">
               <select id="gainStatusFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Gain/Decline">
                 <option value="">All Statuses (Gain / Decline)</option>
                 <option value="gain">Gain</option>
@@ -4022,8 +4018,8 @@ function renderGainsSection() {
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
         let variance = 0;
         if (validMonths.length >= 2) {
-          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
-          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
           const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
           const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
           variance = endVal - startVal;
@@ -4048,8 +4044,8 @@ async function exportGainTableData() {
   const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
   const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
   const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
-  const startDate = document.getElementById('gainStartDate')?.value || '';
-  const endDate = document.getElementById('gainEndDate')?.value || '';
+  const startDate = document.getElementById('start')?.value || '';
+  const endDate = document.getElementById('end')?.value || '';
 
   const isGain = (currentGainSection === 'gains');
   let rawRecords = [];
