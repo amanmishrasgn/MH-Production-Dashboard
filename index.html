@@ -4033,7 +4033,7 @@ function renderGainsSection() {
         const monthly = r.monthly || {};
         let monthTds = tableMonths.map(m => {
           const mYM = monthNameToYM(m);
-          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
           if (!inRange) return `<td>-</td>`;
           const val = monthly[m];
           return `<td>${val !== undefined && val !== null ? val.toLocaleString() : '-'}</td>`;
@@ -4041,7 +4041,7 @@ function renderGainsSection() {
 
         const activeRangeMonths = tableMonths.filter(m => {
           const mYM = monthNameToYM(m);
-          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
           return inRange && monthly[m] !== undefined && monthly[m] !== null;
         });
 
@@ -4078,7 +4078,7 @@ function renderGainsSection() {
         const monthly = r.monthly || {};
         const activeRangeMonths = tableMonths.filter(m => {
           const mYM = monthNameToYM(m);
-          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
           return inRange && monthly[m] !== undefined && monthly[m] !== null;
         });
 
@@ -4094,7 +4094,7 @@ function renderGainsSection() {
 
         tableMonths.forEach((m, idx) => {
           const mYM = monthNameToYM(m);
-          const inRange = (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+          const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
           if (inRange && monthly[m]) monthSums[idx] += monthly[m];
         });
       });
@@ -4149,8 +4149,8 @@ function renderGainsSection() {
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
         let variance = 0;
         if (validMonths.length >= 2) {
-          const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
-          const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
           const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
           const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
           variance = endVal - startVal;
@@ -4181,8 +4181,8 @@ function renderGainsSection() {
         });
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
         if (validMonths.length >= 2) {
-          const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
-          const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
           const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
           const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
           sumVariance += (endVal - startVal);
