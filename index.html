@@ -1082,9 +1082,9 @@
               <input type="date" id="gainEndDate" class="date-input" title="To Date" onchange="renderGainsSection()">
               <input type="text" id="gainSearch" placeholder="Search well, complex..." class="date-input" style="width: 150px;" oninput="renderGainsSection()">
               <select id="gainStatusFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Gain/Decline">
-                <option value="">All Statuses (Gain / Decline)</option>
+                <option value="">Gain / Decline</option>
                 <option value="gain">Gain</option>
-                <option value="decline">Decline / Loss</option>
+                <option value="decline">Decline</option>
               </select>
               <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Complexes</option>
@@ -3995,7 +3995,15 @@ function renderGainsSection() {
   if (tbody && theadHead) {
     if (subCatToggle === 'new') {
       const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
-      let monthThs = allMonths.map(m => `<th>${m}</th>`).join('');
+      const tableMonths = allMonths.filter(mStr => {
+        const mYM = monthNameToYM(mStr);
+        if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
+        if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
+        return true;
+      });
+      const visibleMonths = tableMonths.length > 0 ? tableMonths : allMonths;
+
+      let monthThs = visibleMonths.map(m => `<th>${m}</th>`).join('');
       theadHead.innerHTML = `
         <th>Complex</th>
         <th>Well</th>
@@ -4004,12 +4012,47 @@ function renderGainsSection() {
         <th>Put on Production</th>
         <th>Initial Gain (BOPD)</th>
         ${monthThs}
-        <th>Gain/Loss since inception</th>
+        <th>Gain/Loss</th>
       `;
       tbody.innerHTML = '';
-      filteredForTable.forEach(r => {
+
+      const statusFilter = document.getElementById('gainStatusFilter')?.value || '';
+
+      const tableFiltered = filteredForTable.filter(r => {
+        if (!statusFilter) return true;
         const monthly = r.monthly || {};
-        let monthTds = allMonths.map(m => `<td>${monthly[m] !== undefined ? monthly[m].toLocaleString() : '-'}</td>`).join('');
+        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        if (available.length >= 2) {
+          const startVal = monthly[available[0]];
+          const endVal = monthly[available[available.length - 1]];
+          const isGainVal = endVal >= startVal;
+          if (statusFilter === 'gain' && !isGainVal) return false;
+          if (statusFilter === 'decline' && isGainVal) return false;
+        } else if (available.length === 1) {
+          const val = monthly[available[0]];
+          const isGainVal = val >= 0;
+          if (statusFilter === 'gain' && !isGainVal) return false;
+          if (statusFilter === 'decline' && isGainVal) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('gainTableCount').textContent = tableFiltered.length.toLocaleString();
+
+      tableFiltered.forEach(r => {
+        const monthly = r.monthly || {};
+        let monthTds = visibleMonths.map(m => `<td>${monthly[m] !== undefined ? monthly[m].toLocaleString() : '-'}</td>`).join('');
+
+        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        let rangeVariance = 0;
+        if (available.length >= 2) {
+          const startVal = monthly[available[0]];
+          const endVal = monthly[available[available.length - 1]];
+          rangeVariance = endVal - startVal;
+        } else if (available.length === 1) {
+          rangeVariance = monthly[available[0]];
+        }
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${r.complex}</strong></td>
@@ -4019,19 +4062,27 @@ function renderGainsSection() {
           <td>${r.put_on_production || '-'}</td>
           <td style="color: var(--oil); font-weight: 600;">${(r.initial_gain || 0).toLocaleString()}</td>
           ${monthTds}
-          <td style="color: ${r.gain_loss_inception >= 0 ? 'var(--success)' : 'var(--danger)'};">${(r.gain_loss_inception || 0).toLocaleString()}</td>
+          <td style="color: ${rangeVariance >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${rangeVariance.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
         `;
         tbody.appendChild(tr);
       });
 
       // Subtotal row for New Inputs table
-      let sumInitGain = 0, sumInception = 0;
-      let monthSums = Array(allMonths.length).fill(0);
-      filteredForTable.forEach(r => {
+      let sumInitGain = 0, sumVarianceTotal = 0;
+      let monthSums = Array(visibleMonths.length).fill(0);
+      tableFiltered.forEach(r => {
         sumInitGain += r.initial_gain || 0;
-        sumInception += r.gain_loss_inception || 0;
         const monthly = r.monthly || {};
-        allMonths.forEach((m, idx) => {
+        const available = visibleMonths.filter(m => monthly[m] !== undefined && monthly[m] !== null);
+        if (available.length >= 2) {
+          const startVal = monthly[available[0]];
+          const endVal = monthly[available[available.length - 1]];
+          sumVarianceTotal += (endVal - startVal);
+        } else if (available.length === 1) {
+          sumVarianceTotal += monthly[available[0]];
+        }
+
+        visibleMonths.forEach((m, idx) => {
           if (monthly[m]) monthSums[idx] += monthly[m];
         });
       });
@@ -4042,7 +4093,7 @@ function renderGainsSection() {
         <td colspan="5" style="text-align: right;">Total / Subtotal:</td>
         <td style="color: var(--oil);">${sumInitGain.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
         ${monthTotTds}
-        <td style="color: ${sumInception >= 0 ? 'var(--success)' : 'var(--danger)'};">${sumInception.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+        <td style="color: ${sumVarianceTotal >= 0 ? 'var(--success)' : 'var(--danger)'};">${sumVarianceTotal.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
       `;
       tbody.appendChild(subTr);
     } else {
