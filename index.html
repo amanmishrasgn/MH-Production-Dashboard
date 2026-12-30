@@ -4112,6 +4112,7 @@ function renderGainsSection() {
       theadHead.innerHTML = `
         <th>Complex</th>
         <th>Well</th>
+        <th>Well Class</th>
         <th>Test Date</th>
         ${baseMonthThs}
         <th>Variance</th>
@@ -4163,6 +4164,7 @@ function renderGainsSection() {
         tr.innerHTML = `
           <td><strong>${r.complex}</strong></td>
           <td>${r.well}</td>
+          <td>${r.well_class || '-'}</td>
           <td>${r.test_date || '-'}</td>
           ${baseMonthTds}
           <td style="color: ${variance >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${variance.toLocaleString(undefined, {maximumFractionDigits:1})}</td>
@@ -4203,7 +4205,7 @@ function renderGainsSection() {
       const baseSubTr = document.createElement('tr');
       baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
       baseSubTr.innerHTML = `
-        <td colspan="3" style="text-align: right;">Total / Subtotal:</td>
+        <td colspan="4" style="text-align: right;">Total / Subtotal:</td>
         ${baseMonthTotTds}
         <td style="color: ${sumVariance >= 0 ? 'var(--success)' : 'var(--danger)'};">${sumVariance.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
         <td></td>
@@ -4296,7 +4298,7 @@ async function exportGainTableData() {
     const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
     const allMonths = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
     let baseHeaders = allMonths.map(m => m);
-    exportData = [['Complex', 'Well', 'Test Date', ...baseHeaders, 'Variance', 'Reasons']];
+    exportData = [['Complex', 'Well', 'Well Class', 'Test Date', ...baseHeaders, 'Variance', 'Reasons']];
 
     const uniqueBaseWells = [];
     const seenBaseWells = new Set();
@@ -4336,7 +4338,7 @@ async function exportGainTableData() {
         variance = endVal - startVal;
       }
 
-      exportData.push([r.complex, r.well, r.test_date || '', ...baseRowVals, variance, r.reasons || '']);
+      exportData.push([r.complex, r.well, r.well_class || '', r.test_date || '', ...baseRowVals, variance, r.reasons || '']);
     });
   }
 
