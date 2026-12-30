@@ -3592,7 +3592,7 @@ function renderGainsSection() {
     if (cplxFilter && cx !== cplxFilter) return false;
     if (typeFilter && typ !== typeFilter) return false;
     if (searchTxt) {
-      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '') + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
     }
 
@@ -3625,7 +3625,7 @@ function renderGainsSection() {
     if (cplxFilter && cx !== cplxFilter) return false;
     if (typeFilter && typ !== typeFilter) return false;
     if (searchTxt) {
-      const txt = (well + ' ' + cx + ' ' + (r.well_class || '')).toLowerCase();
+      const txt = (well + ' ' + cx + ' ' + (r.well_class || '') + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
     }
 
@@ -3649,15 +3649,17 @@ function renderGainsSection() {
 
     // Gain vs Decline status filter for Base Wells
     if (subCatToggle === 'base' && statusFilter) {
+      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+      const metricKey = metric === 'water' ? 'water_content' : metric;
       const mData = r.monthly_data || {};
       const allMonths = gainsLossesRawData.months || [];
-      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
       if (validMonths.length >= 2) {
         const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
         const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
 
-        const startVal = mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0;
-        const endVal = mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0;
+        const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
+        const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
 
         const isDecline = endVal < startVal;
         if (statusFilter === 'decline' && !isDecline) return false;

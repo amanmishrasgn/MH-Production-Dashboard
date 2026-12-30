@@ -191,25 +191,6 @@ for w_str, w_info in base_wells_dict.items():
         'monthly_data': m_data
     })
 
-base_well_gains = []
-base_well_losses = []
-base_wells_list = []
-
-all_months = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
-
-for w_str, w_info in base_wells_dict.items():
-    m_data = w_info['monthly_data']
-    baseline_oil = m_data.get('Apr-26', {}).get('oil', 0.0)
-
-    base_wells_list.append({
-        'complex': w_info['complex'],
-        'well': w_str,
-        'test_date': w_info['test_date'],
-        'reasons': w_info['reasons'],
-        'oil_baseline': baseline_oil,
-        'monthly_data': m_data
-    })
-
     for m in all_months:
         if m == 'Apr-26':
             continue
