@@ -4133,30 +4133,22 @@ function renderGainsSection() {
 
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
+        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+        const metricKey = metric === 'water' ? 'water_content' : metric;
         let baseMonthTds = allMonths.map(m => {
           const d = mData[m];
-          if (!d) return `<td>-</td>`;
-          let val = 0;
-          if (metric === 'oil') val = d.oil;
-          else if (metric === 'liquid') val = d.liquid;
-          else if (metric === 'gas') val = d.gas;
-          else if (metric === 'water') val = d.water_content;
-          return `<td>${val !== undefined && val !== null ? (metric === 'water' ? val.toFixed(1) + '%' : val.toLocaleString(undefined, {maximumFractionDigits:1})) : '-'}</td>`;
+          if (!d || d[metricKey] === undefined || d[metricKey] === null) return `<td>-</td>`;
+          let val = d[metricKey];
+          return `<td>${metric === 'water' ? val.toFixed(1) + '%' : val.toLocaleString(undefined, {maximumFractionDigits:1})}</td>`;
         }).join('');
 
-        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
         let variance = 0;
         if (validMonths.length >= 2) {
           const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
           const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
-          const startVal = metric === 'oil' ? (mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0)
-            : metric === 'liquid' ? (mData[sMonth]?.liquid ?? mData[validMonths[0]]?.liquid ?? 0)
-            : metric === 'gas' ? (mData[sMonth]?.gas ?? mData[validMonths[0]]?.gas ?? 0)
-            : (mData[sMonth]?.water_content ?? mData[validMonths[0]]?.water_content ?? 0);
-          const endVal = metric === 'oil' ? (mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0)
-            : metric === 'liquid' ? (mData[eMonth]?.liquid ?? mData[validMonths[validMonths.length - 1]]?.liquid ?? 0)
-            : metric === 'gas' ? (mData[eMonth]?.gas ?? mData[validMonths[validMonths.length - 1]]?.gas ?? 0)
-            : (mData[eMonth]?.water_content ?? mData[validMonths[validMonths.length - 1]]?.water_content ?? 0);
+          const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
+          const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
           variance = endVal - startVal;
         }
 
@@ -4178,30 +4170,25 @@ function renderGainsSection() {
       let sumVariance = 0;
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
+        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+        const metricKey = metric === 'water' ? 'water_content' : metric;
         allMonths.forEach((m, idx) => {
           const d = mData[m];
-          if (d) {
-            let val = metric === 'oil' ? d.oil : (metric === 'liquid' ? d.liquid : (metric === 'gas' ? d.gas : d.water_content));
-            if (metric !== 'water') baseMonthSums[idx] += val;
+          if (d && d[metricKey] !== undefined && d[metricKey] !== null) {
+            baseMonthSums[idx] += d[metricKey];
           }
         });
-        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
         if (validMonths.length >= 2) {
           const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
           const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
-          const startVal = metric === 'oil' ? (mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0)
-            : metric === 'liquid' ? (mData[sMonth]?.liquid ?? mData[validMonths[0]]?.liquid ?? 0)
-            : metric === 'gas' ? (mData[sMonth]?.gas ?? mData[validMonths[0]]?.gas ?? 0)
-            : (mData[sMonth]?.water_content ?? mData[validMonths[0]]?.water_content ?? 0);
-          const endVal = metric === 'oil' ? (mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0)
-            : metric === 'liquid' ? (mData[eMonth]?.liquid ?? mData[validMonths[validMonths.length - 1]]?.liquid ?? 0)
-            : metric === 'gas' ? (mData[eMonth]?.gas ?? mData[validMonths[validMonths.length - 1]]?.gas ?? 0)
-            : (mData[eMonth]?.water_content ?? mData[validMonths[validMonths.length - 1]]?.water_content ?? 0);
+          const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
+          const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
           sumVariance += (endVal - startVal);
         }
       });
       let baseMonthTotTds = baseMonthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
-      if (metric === 'water') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
+      if (metricKey === 'water_content') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
       const baseSubTr = document.createElement('tr');
       baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
       baseSubTr.innerHTML = `
@@ -4311,30 +4298,22 @@ async function exportGainTableData() {
 
     uniqueBaseWells.forEach(r => {
       const mData = r.monthly_data || {};
+      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+      const metricKey = metric === 'water' ? 'water_content' : metric;
       let baseRowVals = allMonths.map(m => {
         const d = mData[m];
-        if (!d) return '';
-        let val = 0;
-        if (metric === 'oil') val = d.oil;
-        else if (metric === 'liquid') val = d.liquid;
-        else if (metric === 'gas') val = d.gas;
-        else if (metric === 'water') val = d.water_content;
-        return val;
+        if (!d || d[metricKey] === undefined || d[metricKey] === null) return '';
+        let val = d[metricKey];
+        return metric === 'water' ? val.toFixed(1) : val;
       });
 
-      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
       let variance = 0;
       if (validMonths.length >= 2) {
         const sMonth = startDate ? allMonths.find(m => monthNameToYM(m) >= startDate.substring(0, 7)) : validMonths[0];
         const eMonth = endDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= endDate.substring(0, 7)) : validMonths[validMonths.length - 1];
-        const startVal = metric === 'oil' ? (mData[sMonth]?.oil ?? mData[validMonths[0]]?.oil ?? 0)
-          : metric === 'liquid' ? (mData[sMonth]?.liquid ?? mData[validMonths[0]]?.liquid ?? 0)
-          : metric === 'gas' ? (mData[sMonth]?.gas ?? mData[validMonths[0]]?.gas ?? 0)
-          : (mData[sMonth]?.water_content ?? mData[validMonths[0]]?.water_content ?? 0);
-        const endVal = metric === 'oil' ? (mData[eMonth]?.oil ?? mData[validMonths[validMonths.length - 1]]?.oil ?? 0)
-          : metric === 'liquid' ? (mData[eMonth]?.liquid ?? mData[validMonths[validMonths.length - 1]]?.liquid ?? 0)
-          : metric === 'gas' ? (mData[eMonth]?.gas ?? mData[validMonths[validMonths.length - 1]]?.gas ?? 0)
-          : (mData[eMonth]?.water_content ?? mData[validMonths[validMonths.length - 1]]?.water_content ?? 0);
+        const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
+        const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
         variance = endVal - startVal;
       }
 
