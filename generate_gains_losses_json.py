@@ -94,70 +94,83 @@ for r in range(15, ws_gains.max_row + 1):
 
 print(f"Extracted {len(new_input_gains)} New Input Gain records and {len(new_input_losses)} New Input Loss records.")
 
-print("Processing Test data.xlsx (Base Wells vs Apr-26 Baseline with monthly breakdown)...")
+print("Processing Test data.xlsx - Consolidated_Matrix sheet (Base Wells with monthly breakdown)...")
 wb_test = openpyxl.load_workbook(test_data_path, data_only=True)
 
-def map_complex(p_platform):
-    s = str(p_platform or 'MH').upper()
-    if 'SHP' in s or 'SHW' in s: return 'SHP'
-    if 'MHN' in s or 'MNW' in s or 'BHN' in s or 'B-SERIES' in s or 'BHE' in s: return 'MHN'
-    if 'NQO' in s: return 'NQO'
-    if 'BHS' in s or 'WIS' in s: return 'BHS'
-    if 'SCA' in s: return 'SCA'
-    if 'ICP' in s or 'ICW' in s: return 'ICP'
-    if 'CL-7' in s or 'CLUSTER-7' in s or 'FPSO' in s: return 'CL-7'
-    if 'WO-16' in s: return 'WO-16'
-    if 'WIN' in s: return 'WIN'
-    return s.split('/')[0].split('_')[0].strip()
+# Consolidated_Matrix sheet structure (Base Wells section starts at row 41):
+# Col 1: Well Type (should be "Base")
+# Col 2: Put on production date
+# Col 3: Complex (PLATFORM)
+# Col 4: Well String
+# Col 5, 10, 15, 20, 25, 30, 35, 40, 45, 50: Mar-26, Apr-26, May-26, June-26, July-26, Aug-26, Sep-26, Oct-26, Nov-26, Dec-26 (Test Date)
+# Col 6, 11, 16, 21, 26, 31, 36, 41, 46, 51: Liquid values
+# Col 7, 12, 17, 22, 27, 32, 37, 42, 47, 52: Oil values
+# Col 8, 13, 18, 23, 28, 33, 38, 43, 48, 53: Form Gas values
+# Col 9, 14, 19, 24, 29, 34, 39, 44, 49, 54: Water Content values
+# Col 55: Diff in Liq
+# Col 56: Diff in Oil
+# Col 57: Diff in Gas
+# Col 58: Diff in Water Content
+# Col 59: Reasons
 
-sheet_names = wb_test.sheetnames # ['Apr-26', 'May-26', ...]
-# Normalize sheet names to standard month names if needed
-sheet_map = {}
-for s in sheet_names:
-    s_norm = s.replace('June', 'Jun-26').replace('July', 'Jul-26')
-    if '-' not in s_norm:
-        s_norm = f"{s_norm}-26"
-    sheet_map[s] = s_norm
+consolidated_ws = wb_test['Consolidated_Matrix']
 
-# Load all sheet data per well
+# Month mapping: column index -> month label
+# Col 5=Mar-26, 10=Apr-26, 15=May-26, 20=Jun-26, 25=Jul-26, 30=Aug-26, 35=Sep-26, 40=Oct-26, 45=Nov-26, 50=Dec-26
+month_col_map = {
+    5: 'Mar-26', 10: 'Apr-26', 15: 'May-26', 20: 'Jun-26', 25: 'Jul-26',
+    30: 'Aug-26', 35: 'Sep-26', 40: 'Oct-26', 45: 'Nov-26', 50: 'Dec-26'
+}
+
+# Month columns for Liquid (6, 11, 16, ...), Oil (7, 12, 17, ...), Gas (8, 13, 18, ...), Water (9, 14, 19, ...)
 base_wells_dict = {}
 
-for s_name in sheet_names:
-    ws = wb_test[s_name]
-    m_label = {'Apr-26': 'Apr-26', 'May-26': 'May-26', 'June-26': 'Jun-26', 'Jun': 'Jun-26', 'July-26': 'Jul-26', 'July': 'Jul-26', 'Aug-26': 'Aug-26', 'Sep-26': 'Sep-26', 'Oct-26': 'Oct-26', 'Nov-26': 'Nov-26', 'Dec-26': 'Dec-26', 'Jan-27': 'Jan-27', 'Feb-27': 'Feb-27', 'Mar-27': 'Mar-27'}.get(s_name, s_name)
-    if s_name == 'June-26' or s_name == 'June': m_label = 'Jun-26'
-    if s_name == 'July-26' or s_name == 'July': m_label = 'Jul-26'
+# Process Base Wells from Consolidated_Matrix
+for r in range(41, consolidated_ws.max_row + 1):
+    well_type = consolidated_ws.cell(r, 1).value
+    if not well_type or 'Base' not in str(well_type):
+        continue
 
-    for r in range(2, ws.max_row + 1):
-        well = ws.cell(r, 4).value
-        w_class = ws.cell(r, 5).value
-        if not well or str(w_class).strip() == 'WI':
-            continue
-        w_str = str(well).strip()
-        if w_str in new_input_wells:
-            continue
-        platform = ws.cell(r, 1).value or ws.cell(r, 3).value
-        cx = map_complex(platform)
+    well_str = str(consolidated_ws.cell(r, 4).value).strip()
+    if not well_str:
+        continue
+    if well_str in new_input_wells:
+        continue
 
-        liq = ws.cell(r, 7).value
-        water = ws.cell(r, 8).value
-        oil = ws.cell(r, 9).value
-        gas = ws.cell(r, 11).value
+    complex_name = consolidated_ws.cell(r, 3).value
+    test_date = consolidated_ws.cell(r, 5).value
 
-        if w_str not in base_wells_dict:
-            base_wells_dict[w_str] = {
-                'complex': cx,
-                'well': w_str,
-                'well_class': str(w_class or '').strip(),
-                'monthly_data': {}
+    # Extract monthly data
+    monthly_data = {}
+    for col_base in [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]:
+        m_label = month_col_map.get(col_base)
+        if m_label:
+            liquid = consolidated_ws.cell(r, col_base + 1).value  # Liquid (col 6, 11, 16, ...)
+            oil = consolidated_ws.cell(r, col_base + 2).value    # Oil (col 7, 12, 17, ...)
+            gas = consolidated_ws.cell(r, col_base + 3).value     # Gas (col 8, 13, 18, ...)
+            water = consolidated_ws.cell(r, col_base + 4).value   # Water (col 9, 14, 19, ...)
+
+            monthly_data[m_label] = {
+                'liquid': float(liquid) if liquid is not None and isinstance(liquid, (int, float)) else 0.0,
+                'water_content': float(str(water).strip()) if water is not None and str(water).strip().replace('.', '', 1).isdigit() else 0.0,
+                'oil': float(oil) if oil is not None and isinstance(oil, (int, float)) else 0.0,
+                'gas': float(gas) if gas is not None and isinstance(gas, (int, float)) else 0.0
             }
 
-        base_wells_dict[w_str]['monthly_data'][m_label] = {
-            'liquid': float(liq) if liq is not None and isinstance(liq, (int, float)) else 0.0,
-            'water_content': float(str(water).strip()) if water is not None and str(water).strip().replace('.', '', 1).isdigit() else 0.0,
-            'oil': float(oil) if oil is not None and isinstance(oil, (int, float)) else 0.0,
-            'gas': float(gas) if gas is not None and isinstance(gas, (int, float)) else 0.0
+    reasons = consolidated_ws.cell(r, 59).value
+
+    if well_str not in base_wells_dict:
+        base_wells_dict[well_str] = {
+            'complex': str(complex_name or '').strip() if complex_name else 'Unknown',
+            'well': well_str,
+            'well_class': 'Base',
+            'test_date': str(test_date).strip() if test_date else '',
+            'reasons': str(reasons).strip() if reasons else '',
+            'monthly_data': monthly_data
         }
+    else:
+        # Merge monthly data for same well
+        base_wells_dict[well_str]['monthly_data'].update(monthly_data)
 
 base_well_gains = []
 base_well_losses = []
@@ -172,7 +185,27 @@ for w_str, w_info in base_wells_dict.items():
     base_wells_list.append({
         'complex': w_info['complex'],
         'well': w_str,
-        'well_class': w_info['well_class'],
+        'test_date': w_info['test_date'],
+        'reasons': w_info['reasons'],
+        'oil_baseline': baseline_oil,
+        'monthly_data': m_data
+    })
+
+base_well_gains = []
+base_well_losses = []
+base_wells_list = []
+
+all_months = ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27']
+
+for w_str, w_info in base_wells_dict.items():
+    m_data = w_info['monthly_data']
+    baseline_oil = m_data.get('Apr-26', {}).get('oil', 0.0)
+
+    base_wells_list.append({
+        'complex': w_info['complex'],
+        'well': w_str,
+        'test_date': w_info['test_date'],
+        'reasons': w_info['reasons'],
         'oil_baseline': baseline_oil,
         'monthly_data': m_data
     })
@@ -188,7 +221,8 @@ for w_str, w_info in base_wells_dict.items():
                     'month': m,
                     'complex': w_info['complex'],
                     'well': w_str,
-                    'well_class': w_info['well_class'],
+                    'test_date': w_info['test_date'],
+                    'reasons': w_info['reasons'],
                     'oil_baseline': baseline_oil,
                     'oil_current': oil_curr,
                     'difference': abs(diff),
