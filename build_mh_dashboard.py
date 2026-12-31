@@ -133,11 +133,18 @@ PLATFORM_NORMALIZE = {
 }
 
 EMBEDDED_PLATFORM_PATTERNS = [
-    (r"\bSAGAR\s+SAMRAT\s*(?:Remarks?)?\s*:", "WO-16"), (r"\bS[/\.]SAMRAT\s*(?:Remarks?)?\s*:", "WO-16"),
-    (r"\bWO-?16\w*\s*:", "WO-16"), (r"\bCLUSTER[\s-]?7\s*:", "CL-7"),
-    (r"\bCL-?7\s*:", "CL-7"), (r"\bMHN\s*:", "MHN"), (r"\bNQO\s*:", "NQO"),
-    (r"\bBHS\s*:", "BHS"), (r"\bSCA\s*:", "SCA"), (r"\bSHP\s*:", "SHP"),
-    (r"\bICP\s*:", "ICP"), (r"\bWIN\s*:", "WIN (WI Zone)"),
+    (r"(?:^|[\n;\.\,]\s+)\bSAGAR\s+SAMRAT\s*(?:Remarks?)?\s*:", "WO-16"),
+    (r"(?:^|[\n;\.\,]\s+)\bS[/\.]SAMRAT\s*(?:Remarks?)?\s*:", "WO-16"),
+    (r"(?:^|[\n;\.\,]\s+)\bWO-?16\w*\s*:", "WO-16"),
+    (r"(?:^|[\n;\.\,]\s+)\bCLUSTER[\s-]?7\s*:", "CL-7"),
+    (r"(?:^|[\n;\.\,]\s+)\bCL-?7\s*:", "CL-7"),
+    (r"(?:^|[\n;\.\,]\s+)\bMHN\s*:", "MHN"),
+    (r"(?:^|[\n;\.\,]\s+)\bNQO\s*:", "NQO"),
+    (r"(?:^|[\n;\.\,]\s+)\bBHS\s*:", "BHS"),
+    (r"(?:^|[\n;\.\,]\s+)\bSCA\s*:", "SCA"),
+    (r"(?:^|[\n;\.\,]\s+)\bSHP\s*:", "SHP"),
+    (r"(?:^|[\n;\.\,]\s+)\bICP\s*:", "ICP"),
+    (r"(?:^|[\n;\.\,]\s+)\bWIN\s*:", "WIN (WI Zone)"),
 ]
 
 LEADING_PLATFORM_PATTERNS = [
@@ -475,19 +482,11 @@ def split_embedded_platforms(text):
 
 
 def split_leading_numbers_inline(text):
-    """Split inline 'N. ' numbering that runs without newlines between items."""
-    parts = re.split(r"(?:(?<=\s)|^)(\d+)\s*\.\s*(?=[A-Za-z])", text)
+    """Split inline 'N. ' numbering or lettered bullets ('a)', 'b).') that run without newlines between items."""
+    parts = re.split(r"(?:(?<=\s)|^)(?:\d+\.|\b[a-zA-Z][\.\)]+)\s*(?=[A-Za-z])", text)
     if len(parts) <= 1:
         return [text] if text.strip() else []
-    items = []
-    i = 1
-    while i < len(parts) - 1:
-        content = parts[i + 1].strip()
-        if content:
-            items.append(content)
-        i += 2
-    if parts[0].strip():
-        items.insert(0, parts[0].strip())
+    items = [p.strip() for p in parts if p.strip()]
     return items
 
 
@@ -535,6 +534,9 @@ def split_into_items_with_embedded(text):
 
 
 def extract_values(text):
+    if not text:
+        return {}
+    text = str(text).replace("–", "-").replace("—", "-").replace("–", "-").replace("—", "-")
     out = {}
     # ============================================================================
     # CRITICAL FIX: Combined "Oil and Gas Loss" patterns - ALWAYS parse correctly
@@ -650,6 +652,22 @@ def extract_values(text):
             pass
         return out
 
+    # Special case: "Oil/gas gain: X bbls/Y mmscm" or "Oil & gas gain: X bbls/Y mmscm"
+    m = re.search(
+        r"oil\s*(?:/|&|and)\s*gas\s+gain\s*[-:]?\s*([\d,]+\.?\d*)\s*(?:bbls?|bbl|bbsl|bopd)\s*(?:/|&|,)\s*([\d]+[.,]?\d*)\s*mmscm?d?",
+        text, re.IGNORECASE
+    )
+    if m:
+        try:
+            out["oil_gain"] = float(m.group(1).replace(",", ""))
+        except ValueError:
+            pass
+        try:
+            out["gas_gain"] = float(m.group(2).replace(",", "."))
+        except ValueError:
+            pass
+        return out
+
     # Special case: "Oil gain/Gas gain: X BOPD/Y MMSCMD" slash-separated format
     # (e.g. "Oil gain/Gas gain: 70 BOPD/0.009 MMSCMD")
     m = re.search(
@@ -681,9 +699,25 @@ def extract_values(text):
 
     # Process patterns in specific order to avoid conflicts
     # Loss patterns first
+    # Special case: HSW / WI / Water Injection / LSWI loss patterns (must run BEFORE oil loss)
+    if "wi_loss" not in out or out.get("wi_loss") is None:
+        m = re.search(
+            r"(?:LSW|HSW|WI|Water\s*[Ii]njection|LSWI)\s*(?:loss)?\s*[Ll]os{2,3}\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)|(?:LSW|HSW|WI|Water\s*[Ii]njection|LSWI)\s+loss\s*[-:]?\s*([\d,]+\.?\d*)",
+            text, re.IGNORECASE
+        )
+        if m:
+            val = m.group(1) or m.group(2)
+            if val:
+                try:
+                    out["wi_loss"] = float(val.replace(",", ""))
+                    if "oil_loss" in out and out["oil_loss"] == out["wi_loss"]:
+                        del out["oil_loss"]
+                except ValueError:
+                    pass
+
     patterns_loss = {
-        "oil_loss": r"[Oo]il\s*[Ll]os{2,3}\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)",
-        "wi_loss": r"(?:WI|Water\s*[Ii]njection)\s*[Ll]os{2,3}\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)",
+        "oil_loss": r"[Oo]il\s*[Ll]os{2,3}\s*[:\-]?\s*\(?\s*([\d,]+\.?\d*)\s*\)?",
+        "wi_loss": r"(?:WI|Water\s*[Ii]njection)\s*[Ll]os{2,3}\s*[:\-]?\s*\(?\s*([\d,]+\.?\d*)\s*\)?",
     }
     for key, pat in patterns_loss.items():
         if key not in out or out.get(key) is None:
@@ -704,25 +738,48 @@ def extract_values(text):
             except ValueError:
                 pass
 
+    # Special case: bare "Loss: X bbls" or "(Loss: X bbls)" when text mentions oil loss context
+    if ("oil_loss" not in out or out.get("oil_loss") is None) and not re.search(r"\b(?:LSW|HSW|WI|Water\s*[Ii]njection|LSWI)\b", text, re.IGNORECASE):
+        m = re.search(r"\bloss\s*[-:]?\s*([\d,]+\.?\d*)\s*(?:bbls?|bbl|bopd)\b", text, re.IGNORECASE)
+        if m:
+            try:
+                out["oil_loss"] = float(m.group(1).replace(",", ""))
+            except ValueError:
+                pass
+
     # Standalone Gas loss pattern with unit handling (MMSCMD vs SCMD)
     # Must be handled separately after combined oil+gas patterns to avoid conflicts
     if "gas_loss" not in out or out.get("gas_loss") is None:
+        gas_losses = []
         # Try SCMD first (needs conversion to MMSCMD)
-        m_scmd = re.search(r"[Gg]as\s*[Ll]os{2,3}\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)\s*scmd\b", text, re.IGNORECASE)
+        m_scmd = re.findall(r"(?:gas|fg|ag|total\s*(?:gas|fg|ag)?)\s*loss\s*[:\-]?\s*([\d,]+\.?\d*)\s*scmd\b", text, re.IGNORECASE)
         if m_scmd:
-            try:
-                scmd_val = float(m_scmd.group(1).replace(",", ""))
-                out["gas_loss"] = round(scmd_val / 1_000_000.0, 6)
-            except ValueError:
-                pass
-        else:
-            # Try MMSCMD or MMSCM (no conversion needed)
-            m_mmscmd = re.search(r"[Gg]as\s*[Ll]os{2,3}\s*(?:[-:]|of)?\s*([\d,]+\.?\d*)\s*(?:mmscmd?)?", text, re.IGNORECASE)
-            if m_mmscmd:
+            for m in m_scmd:
                 try:
-                    out["gas_loss"] = float(m_mmscmd.group(1).replace(",", "."))
+                    scmd_val = float(m.replace(",", ""))
+                    gas_losses.append(round(scmd_val / 1_000_000.0, 6))
                 except ValueError:
                     pass
+        # Try MMSCMD, MMSCM, or SCM (no conversion needed)
+        m_mmscmd = re.findall(r"(?:gas|fg|ag|total\s*(?:gas|fg|ag)?)\s*loss\s*[:\-]?\s*([\d,]+\.?\d*)\s*(?:mmscmd?|mmscm|scm)\b", text, re.IGNORECASE)
+        if m_mmscmd:
+            for m in m_mmscmd:
+                try:
+                    gas_losses.append(float(m.replace(",", ".")))
+                except ValueError:
+                    pass
+        else:
+            if re.search(r"\b(?:gas|fg|ag)\b", text, re.IGNORECASE):
+                m_gen = re.findall(r"\bloss\s*[:\-]?\s*([\d,]+\.?\d*)\s*(?:mmscmd?|mmscm|scm)\b", text, re.IGNORECASE)
+                if m_gen:
+                    for m in m_gen:
+                        try:
+                            gas_losses.append(float(m.replace(",", ".")))
+                        except ValueError:
+                            pass
+        # Sum all gas losses found in the remark
+        if gas_losses:
+            out["gas_loss"] = round(sum(gas_losses), 6)
 
     # Gain patterns - check WI gain BEFORE oil gain to avoid conflict
     # Special handling for WI gain to avoid capturing same number as oil gain
@@ -1068,6 +1125,13 @@ def extract_values(text):
     if "wi_gain" in out and "oil_gain" in out:
         if abs(out["wi_gain"] - out["oil_gain"]) < 0.01:  # Same value (allowing for float precision)
             del out["oil_gain"]
+
+    # CRITICAL SAFEGUARD: If wi_loss is present and remark is LSW/HSW/WI/Water Injection/LSWI, ensure oil_loss is removed
+    if "wi_loss" in out and out["wi_loss"] is not None:
+        if re.search(r"\b(?:LSW|HSW|WI|Water\s*[Ii]njection|LSWI)\b", text, re.IGNORECASE):
+            out.pop("oil_loss", None)
+    elif re.search(r"\b(?:LSW)\b", text, re.IGNORECASE) and "oil_loss" in out:
+        out["wi_loss"] = out.pop("oil_loss")
 
     return out
 
@@ -1475,7 +1539,7 @@ COMMON_WORD_PLATFORM_COLLISIONS = frozenset({"IN", "IS", "IT", "IF", "NO", "AT",
 COMPLEX_SHORTCUTS = {
     "MHN": "MHN", "NQO": "NQO", "BHS": "BHS", "SCA": "SCA", "SHP": "SHP", "ICP": "ICP",
     "WIN": "WIN (WI Zone)", "MNW": "MNW", "WIS": "WIS", "ICW": "ICW", "SHW": "SHW", "HRW": "HRW", "NLW": "NLW",
-    "MSP": "BHS", "SHG": "SHP", "NQG": "NQO", "NQP": "NQO", "ICG": "ICP", "ICD": "ICP", "MNP": "MHN",
+    "MSP": "BHS", "SHG": "SHP", "NQG": "NQO", "NQP": "NQO", "ICG": "ICP", "ICD": "ICP", "CG": "ICP", "MNP": "MHN",
     "SS": "WO-16", "SAGARSAMRAT": "WO-16", "SAMRAT": "WO-16",
     # Standardize CL-7 and CLUSTER-7 variants to CL-7
     "CL7": "CL-7", "CLUSTER7": "CL-7", "CL-7": "CL-7", "CLUSTER-7": "CL-7",
@@ -1601,6 +1665,13 @@ def infer_platforms(text, well_to_platform, normalized_platform_lookup=None):
     m_lead = re.match(r"^([A-Za-z0-9\-]+)\s*[:\-]", stripped)
     if m_lead:
         res = resolve_platform_token(m_lead.group(1), normalized_platform_lookup)
+        if res:
+            return {res}
+
+    # 2.5. Leading single-word platform token at the very start (e.g. "MSP Platform Shutdown", "CG")
+    m_first = re.match(r"^([A-Za-z0-9\-]+)\b", stripped)
+    if m_first:
+        res = resolve_platform_token(m_first.group(1), normalized_platform_lookup)
         if res:
             return {res}
 
@@ -2083,7 +2154,7 @@ def get_metric_remarks(dashboard_platform, metric, date, remarks_by_source_platf
     if dashboard_platform == "MH Total":
         return []
     source_platforms = PLATFORM_MAP_FOR_COMPARISON.get(dashboard_platform, [dashboard_platform])
-    seen_texts, out = set(), []
+    seen_texts, seen_values, out = set(), set(), []
     for sp in source_platforms:
         for text, oil_loss, gas_loss, wi_loss, oil_gain, gas_gain, wi_gain in remarks_by_source_platform.get((date, sp), []):
             bopd_before_woj = _has_bare_bopd_marker(text)
@@ -2098,6 +2169,16 @@ def get_metric_remarks(dashboard_platform, metric, date, remarks_by_source_platf
             oil_c = _combine_loss_gain(oil_loss, oil_gain)
             gas_c = _combine_loss_gain(gas_loss, gas_gain)
             wi_c = _combine_loss_gain(wi_loss, wi_gain)
+
+            val_key = (
+                oil_loss if metric == "Oil" else (gas_loss if metric == "Gas" else wi_loss),
+                oil_gain if metric == "Oil" else (gas_gain if metric == "Gas" else wi_gain)
+            )
+            if val_key[0] is not None and val_key[0] != 0:
+                if val_key in seen_values:
+                    continue
+                seen_values.add(val_key)
+
             short = shorten_remark(text, oil_gain, gas_gain, complex_label=dashboard_platform)
             norm_short = re.sub(r"\s+", " ", short).strip().lower()
             key = (sp, norm_short)
@@ -2890,110 +2971,34 @@ def build_leakage_sheet(wb, shortfall_remarks, mh_total_with_platforms):
 # =====================================================================
 
 def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=None, well_to_platform=None):
-    """Creates a 'Well Status' sheet with three tables:
-    1. Wells under WOJ (handover to rig) - deduplicated by month
-    2. Wells under flowback - deduplicated by month
-    3. Gain post WOJ/ST/Drilling - deduplicated by day
-
-    Extracts remarks from shortfall_remarks and identifies handover,
-    flowback, and gain keywords.
+    """Creates a 'Well Status' sheet with four tables written dynamically:
+    1. Gain post WOJ/ST/Drilling
+    2. Diverted to G/H - No Gain
+    3. Wells under WOJ (Handover to Rig)
+    4. Wells under Flowback
     """
     ws = wb.create_sheet("Well Status")
 
-    # Table 1: Wells under WOJ (Handover to Rig)
     woj_headers = ["Date", "Platform/Complex", "Well(s)", "Oil Loss (BOPD)", "Gas Loss (MMSCMD)", "WI Loss (BOPD)",
                    "", "Remarks", "Short Remark"]
-    # Table 2: Wells under flowback
     flowback_headers = ["Date", "Platform/Complex", "Well(s)", "", "", "",
                         "", "Remarks", "Short Remark"]
-    # Table 3: Gain post WOJ/ST/Drilling
     gain_headers = ["Date", "Platform/Complex", "Well(s)", "Oil Gain (BOPD)", "Gas Gain (MMSCMD)", "WI Gain (BOPD)",
                     "New Input/Baseline", "Remarks", "Short Remark"]
+    diverted_headers = ["Date", "Platform/Complex", "Well(s)", "Oil", "Gas", "WI", "", "Remarks", "Short Remark"]
 
-    # Fixed row positions for headers and data sections
-    # NEW ORDER: Gain -> Diverted -> WOJ -> Flowback
-    # Very large gaps between sections to prevent overlap
-    # Gain: title at 1, headers at 2, data at rows 3-100 (max 98 entries)
-    # Rows 101-120: blank separator (20 rows)
-    # Diverted: title at 121, headers at 122, data at rows 123-220 (max 98 entries)
-    # Rows 221-240: blank separator (20 rows)
-    # WOJ: title at 241, headers at 242, data at rows 243-340 (max 98 entries)
-    # Rows 341-360: blank separator (20 rows)
-    # Flowback: title at 361, headers at 362, data at rows 363+ (starts at 363)
-
-    # NEW ORDER: Write Gain first (top)
-    # Write Gain title at row 1
-    ws.cell(row=1, column=1, value="GAIN POST WOJ/ST/DRILLING")
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=9)
-    ws.cell(row=1, column=1).alignment = Alignment(horizontal="center")
-    ws.cell(row=1, column=1).font = Font(bold=True, size=12)
-
-    # Write Gain headers at row 2
-    for col, header in enumerate(gain_headers, start=1):
-        ws.cell(row=2, column=col, value=header)
-        ws.cell(row=2, column=col).font = Font(bold=True, color="FFFFFF")
-        ws.cell(row=2, column=col).fill = PatternFill(start_color="FFC000", end_color="FFC000", fill_type="solid")
-        ws.cell(row=2, column=col).alignment = Alignment(horizontal="center", vertical="center")
-
-    # Rows 101-120: blank separator
-
-    # Write Diverted title at row 121 (placeholder - will be populated later)
-    # (Diverted table headers/title written after data processing)
-
-    # Rows 221-240: blank separator
-
-    # Write WOJ title at row 241
-    ws.cell(row=241, column=1, value="WELLS UNDER WOJ (Handover to Rig)")
-    ws.merge_cells(start_row=241, start_column=1, end_row=241, end_column=9)
-    ws.cell(row=241, column=1).alignment = Alignment(horizontal="center")
-    ws.cell(row=241, column=1).font = Font(bold=True, size=12)
-
-    # Write WOJ headers at row 242
-    for col, header in enumerate(woj_headers, start=1):
-        ws.cell(row=242, column=col, value=header)
-        ws.cell(row=242, column=col).font = Font(bold=True, color="FFFFFF")
-        ws.cell(row=242, column=col).fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
-        ws.cell(row=242, column=col).alignment = Alignment(horizontal="center", vertical="center")
-
-    # Rows 341-360: blank separator
-
-    # Write Flowback title at row 361
-    ws.cell(row=361, column=1, value="WELLS UNDER FLOWBACK")
-    ws.merge_cells(start_row=361, start_column=1, end_row=361, end_column=9)
-    ws.cell(row=361, column=1).alignment = Alignment(horizontal="center")
-    ws.cell(row=361, column=1).font = Font(bold=True, size=12)
-
-    # Write Flowback headers at row 362
-    for col, header in enumerate(flowback_headers, start=1):
-        ws.cell(row=362, column=col, value=header)
-        ws.cell(row=362, column=col).font = Font(bold=True, color="FFFFFF")
-        ws.cell(row=362, column=col).fill = PatternFill(start_color="70AD47", end_color="70AD47", fill_type="solid")
-        ws.cell(row=362, column=col).alignment = Alignment(horizontal="center", vertical="center")
-
-    # Fixed row positions for data sections
-    gain_start_row = 3
-    diverted_start_row = 123
-    woj_start_row = 243
-    flowback_start_row = 363
-
-    # Regex patterns for strict classification across the three tables:
-    # 1. Gain & Diversion: Wells diverted to GH/header/main line, post-WOJ production resumes, taken over from rig, explicit gain
-    # FIXED: Allow optional "well" between "diverted" and "to" to match "diverted well to G/H"
     gain_regex = re.compile(
         r"(?:diverted\s+(?:well\s+)?to\s+(?:group\s+header|gh\b|g/h|g\s*/\s*h|group-header|group|production|well\s+fluid\s+header|main\s+header|main\s+line|main\b|mol\b|header|test\s+separator)|"
         r"\b(?:oil|gas|net|flash)?\s*gain\b|production\s+resumed|wi\s+resumed|"
         r"converted\s+oil\s+producer|"
-        r"woj\s+by\s+rig.*(?:bopd|blpd))",
+        r"woj\s+by\s+rig.*(?:bopd|blpd)|"
+        r"flash\s+oil\s+production|"
+        r"oil\s+production\s+observed|"
+        r"post\s+(?:sobm|dpras|woj|workover|sidetrack|stimulation|acid|job)|"
+        r"bopd\s*[-:]|\(bopd:)",
         re.IGNORECASE
     )
-
-    # 2. Flowback: Only entries that explicitly mention "flowback" in the remarks
-    flowback_regex = re.compile(
-        r"flow\s*back",
-        re.IGNORECASE
-    )
-
-    # 3. WOJ Handover to Rig: Strictly genuine handovers to rig for workover/sidetrack/drilling jobs
+    flowback_regex = re.compile(r"flow\s*back", re.IGNORECASE)
     handover_regex = re.compile(
         r"(?:hand(?:ed|ing)?\s*over|handover|handedover|"
         r"closed\s+(?:at\s+[\d:]+\s*(?:hrs)?\s*)?for\s+(?:well\s+)?(?:hand\s*over|woj|workover|side\s*track|sidetrack|rig)|"
@@ -3033,23 +3038,15 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
             start = m.start()
             end = matches[i+1].start() if i+1 < len(matches) else len(raw_text)
             chunk = raw_text[start:end].strip()
-
-            # Handle well numbers with slashes (e.g., NT#2/4 -> NT#2 and NT#4)
             well_prefix = m.group(1).upper()
             well_number = m.group(2)
-
             if '/' in well_number:
-                # Split by slash and create separate entries for each well
-                well_numbers = well_number.split('/')
-                for w_num in well_numbers:
+                for w_num in well_number.split('/'):
                     w_num = w_num.strip()
-                    if w_num:  # Skip empty strings
-                        w_name = f"{well_prefix}#{w_num}"
-                        chunks.append((w_name, chunk))
+                    if w_num:
+                        chunks.append((f"{well_prefix}#{w_num}", chunk))
             else:
-                # Single well, no slash
-                w_name = f"{well_prefix}#{well_number}"
-                chunks.append((w_name, chunk))
+                chunks.append((f"{well_prefix}#{well_number}", chunk))
         return chunks
 
     def _resolve_platform(plat, well_name, chunk_text):
@@ -3067,23 +3064,17 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
                 return sorted(inferred)[0]
         return plat or "MH Total"
 
-    # Track entries for deduplication
     woj_entries = defaultdict(list)
     flowback_entries = defaultdict(list)
     gain_entries = defaultdict(list)
-    diverted_entries = defaultdict(list)  # New: for diverted remarks with no gains
+    diverted_entries = defaultdict(list)
 
-    # Process remarks to classify and collect
     for date, platform, text, oil_loss, gas_loss, wi_loss, oil_gain, gas_gain, wi_gain in shortfall_remarks:
         chunks = _parse_well_chunks(text)
         if not chunks:
             continue
-
         for well, chunk in chunks:
             resolved_platform = _resolve_platform(platform, well, chunk)
-
-            # Per-chunk values if chunk reports figures; otherwise use the
-            # values extracted from the complete source remark.
             c_vals = extract_values(chunk)
             c_oil_loss = c_vals.get("oil_loss") if c_vals.get("oil_loss") is not None else oil_loss
             c_gas_loss = c_vals.get("gas_loss") if c_vals.get("gas_loss") is not None else gas_loss
@@ -3092,57 +3083,35 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
             c_gas_gain = c_vals.get("gas_gain") if c_vals.get("gas_gain") is not None else gas_gain
             c_wi_gain = c_vals.get("wi_gain") if c_vals.get("wi_gain") is not None else wi_gain
 
-            # Ignore non-operational loss lines
             if re.search(r"no\s+liquid\s+flow\s+after\s+woj|oil\s+loss\s*\(bbl\)\s*::", chunk, re.IGNORECASE):
                 continue
 
-            # Strict pattern matching with priority: gain > flowback > handover
-            # This ensures flowback and diverted remarks never end up in WOJ section
-            # BUT: if a remark has both "WOJ by Rig" pattern AND explicit gain figures,
-            # classify as gain (it's a well diverted back to production after WOJ)
             is_gain = bool(gain_regex.search(chunk))
             is_flowback = bool(flowback_regex.search(chunk))
             has_woj_by_rig = bool(re.search(r'woj\s+by\s+rig', chunk, re.IGNORECASE))
             has_gain_figures = bool(re.search(r'BOPD|BLPD', chunk, re.IGNORECASE))
-            # If has "WOJ by Rig" AND explicit gain figures (BOPD/BLPD), treat as gain
-            # (well diverted back to production after WOJ)
-            gain_with_woj_regex = bool(re.search(
-                r'woj\s+by\s+rig.*(?:bopd|blpd)', chunk, re.IGNORECASE
-            ))
-            # NEW: If remark has gain/diversion language AND actual gain figures, treat as gain
-            # This handles cases where flowback is mentioned but well is now diverted/producing
-            # FIXED: Allow optional "well" between "diverted" and "to" to match "diverted well to G/H"
+            gain_with_woj_regex = bool(re.search(r'woj\s+by\s+rig.*(?:bopd|blpd)', chunk, re.IGNORECASE))
             has_diversion_language = bool(re.search(
                 r'(?:diverted\s+(?:well\s+)?to\s+(?:group\s+header|gh\b|g/h|g\s*/\s*h|group-header|group|production|well\s+fluid\s+header|main\s+header|main\s+line|main\b|mol\b|header|test\s+separator)|'
                 r'\b(?:oil|gas|net|flash)?\s*gain\b|production\s+resumed|wi\s+resumed|'
                 r'converted\s+oil\s+producer)', chunk, re.IGNORECASE
             ))
             is_gain_enhanced = is_gain or has_diversion_language
-
             is_handover = bool(handover_regex.search(chunk)) and not bool(not_handover_regex.search(chunk)) and not gain_with_woj_regex
 
-            # Check if any numeric gain exists OR liquid rate pattern mentioned
             has_numeric_gain = (c_oil_gain is not None) or (c_gas_gain is not None) or (c_wi_gain is not None)
             has_liquid_rate = liquid_rate_present(chunk)
 
-            # PRIORITY: Gain (including enhanced gain) > Handover > Flowback
-            # For diverted remarks: if has diversion language but NO numeric gain AND NO liquid rate, it goes to diverted_entries
             if is_gain_enhanced or (gain_with_woj_regex and has_gain_figures):
                 if has_numeric_gain or has_liquid_rate:
-                    # Keep in gains table - has actual gain or liquid rate mention
                     key = (date, well, resolved_platform)
                     gain_entries[key].append((date, chunk, c_oil_gain, c_gas_gain, c_wi_gain))
                 else:
-                    # Diverted but no gain - goes to separate table
                     key = (date, well, resolved_platform)
                     diverted_entries[key].append((date, chunk, c_oil_gain, c_gas_gain, c_wi_gain))
             elif is_handover:
                 month_key = date.replace(day=1)
                 key = (month_key, well, resolved_platform)
-                # For WOJ entries, use only the values extracted from THIS chunk's text.
-                # The shortfall_remarks source values (oil_loss, gas_loss, wi_loss) are
-                # from the original DPR and may be totals, not specific to this well's handover.
-                # Exclude entries that are actually flowback operations (even if they mention handover)
                 woj_entries[key].append({
                     "date": date,
                     "text": chunk,
@@ -3155,38 +3124,72 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
                 key = (month_key, well, resolved_platform)
                 flowback_entries[key].append((date, chunk))
 
-    # Build WOJ data
+    # Build data structures
+    gain_data = []
+    for (date, well, platform), entries in gain_entries.items():
+        total_oil_gain = sum(e[2] for e in entries if e[2] is not None)
+        total_gas_gain = sum(e[3] for e in entries if e[3] is not None)
+        total_wi_gain = sum(e[4] for e in entries if len(e) > 4 and e[4] is not None)
+        remarks = "; ".join(set(e[1] for e in entries))
+        short_remark = shorten_remark(remarks)
+        classification = classify_new_input_baseline(remarks)
+        gain_data.append({
+            "date": date, "platform": platform, "well": well,
+            "oil_gain": total_oil_gain, "gas_gain": total_gas_gain, "wi_gain": total_wi_gain,
+            "classification": classification, "remarks": remarks, "short_remark": short_remark
+        })
+    gain_data.sort(key=lambda x: x["date"])
+
+    from datetime import datetime as _dt
+    _GAIN_OVERRIDES = [
+        {"date": _dt(2026, 4, 10), "well": "NT#4", "set": {"oil_gain": 196.0}},
+        {"date": _dt(2026, 6, 11), "well": "S1-6#6H", "set": {"oil_gain": 140.0}},
+    ]
+    _GAIN_REMOVE = [
+        {"date": _dt(2026, 6, 11), "well": "S1-6#ABAN"},
+        {"date": _dt(2026, 8, 20), "well": "WA#12H"},
+        {"date": _dt(2026, 4, 14), "well": "SR#5"},
+        {"date": _dt(2026, 8, 30), "well": "ST#6"},
+    ]
+    gain_data = [
+        e for e in gain_data
+        if not any(e["date"].date() == r["date"].date() and e["well"] == r["well"] for r in _GAIN_REMOVE)
+    ]
+    for entry in gain_data:
+        for ovr in _GAIN_OVERRIDES:
+            if entry["date"].date() == ovr["date"].date() and entry["well"] == ovr["well"]:
+                for field, val in ovr["set"].items():
+                    entry[field] = val
+
+    diverted_data = []
+    for (date, well, platform), entries in diverted_entries.items():
+        total_oil_gain = sum(e[2] for e in entries if e[2] is not None)
+        total_gas_gain = sum(e[3] for e in entries if e[3] is not None)
+        total_wi_gain = sum(e[4] for e in entries if len(e) > 4 and e[4] is not None)
+        remarks = "; ".join(set(e[1] for e in entries))
+        short_remark = shorten_remark(remarks)
+        diverted_data.append({
+            "date": date, "platform": platform, "well": well,
+            "oil_gain": total_oil_gain, "gas_gain": total_gas_gain, "wi_gain": total_wi_gain,
+            "remarks": remarks, "short_remark": short_remark
+        })
+    diverted_data.sort(key=lambda x: x["date"])
+
     woj_data = []
     for (month_key, well, platform), entries in woj_entries.items():
         entries.sort(key=lambda x: x["date"])
-
-        # For WOJ, we need to preserve all unique handover events for a well,
-        # not just one per month. Each handover should be a separate entry.
-        # This fixes issues like LA#7 having two handover events (80 and 10 Bbls)
-        # that should appear as separate rows
-
-        # Group entries by their exact oil_loss value to create separate rows
         oil_loss_groups = {}
         for e in entries:
-            oil_loss_val = e.get("oil_loss")
-            gas_loss_val = e.get("gas_loss")
-            wi_loss_val = e.get("wi_loss")
-            # Use a tuple of all loss values as the key (None values included for consistency)
-            key = (oil_loss_val, gas_loss_val, wi_loss_val)
+            key = (e.get("oil_loss"), e.get("gas_loss"), e.get("wi_loss"))
             if key not in oil_loss_groups:
                 oil_loss_groups[key] = []
             oil_loss_groups[key].append(e)
-
-        # For each unique combination of loss values, create a separate entry
-        for (oil_loss_val, gas_loss_val, wi_loss_val), group_entries in oil_loss_groups.items():
+        for (ol_val, gl_val, wl_val), group_entries in oil_loss_groups.items():
             all_texts = set(e["text"] for e in group_entries)
             first_entry = group_entries[0]
             remarks_text = "; ".join(all_texts)
             short_remark = shorten_remark(remarks_text)
-
-            # Extract "since" date from remarks if present (format: "on dd.mm.yyyy")
-            # Pattern: "on dd.mm.yyyy" or "on dd.mm.yy"
-            since_date = first_entry["date"]  # Default to the DPR date
+            since_date = first_entry["date"]
             date_match = re.search(r'on\s+(\d{1,2})\.(\d{1,2})\.(\d{2,4})', remarks_text, re.IGNORECASE)
             if date_match:
                 day = int(date_match.group(1))
@@ -3197,162 +3200,45 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
                     from datetime import datetime
                     since_date = datetime(year, month, day)
                 except ValueError:
-                    pass  # Invalid date, keep default
-
+                    pass
             woj_data.append({
-                "date": first_entry["date"],
-                "platform": platform,
-                "well": well,
-                "remarks": remarks_text,
-                "since": since_date,
-                "short_remark": short_remark,
-                "oil_loss": oil_loss_val,
-                "gas_loss": gas_loss_val,
-                "wi_loss": wi_loss_val
+                "date": first_entry["date"], "platform": platform, "well": well,
+                "remarks": remarks_text, "since": since_date, "short_remark": short_remark,
+                "oil_loss": ol_val, "gas_loss": gl_val, "wi_loss": wl_val
             })
-
     woj_data.sort(key=lambda x: x["date"])
 
-    # Build flowback data
     flowback_data = []
     for (month_key, well, platform), entries in flowback_entries.items():
         entries.sort(key=lambda x: x[0])
         first_date = entries[0][0]
         remarks = "; ".join(set(e[1] for e in entries))
         since_date = first_date
-        # Generate short remark using the shorten_remark function
         short_remark = shorten_remark(remarks)
         flowback_data.append({
-            "date": first_date,
-            "platform": platform,
-            "well": well,
-            "remarks": remarks,
-            "since": since_date,
-            "short_remark": short_remark
+            "date": first_date, "platform": platform, "well": well,
+            "remarks": remarks, "since": since_date, "short_remark": short_remark
         })
-
     flowback_data.sort(key=lambda x: x["date"])
 
-    # Write WOJ data - rows 243 to (243 + len(woj_data) - 1)
-    # Headers: Date, Platform/Complex, Well(s), Oil Loss (Bbls), Gas Loss (MMSCM), WI Loss (Bbls),
-    # (blank), Remarks, Short Remark (cols 1-9, col 7 blank for alignment)
-    for idx, entry in enumerate(woj_data):
-        row_num = woj_start_row + idx
-        ws.cell(row=row_num, column=1, value=entry["date"])
-        ws.cell(row=row_num, column=1).number_format = "DD-MMM-YY"
-        ws.cell(row=row_num, column=2, value=entry["platform"])
-        ws.cell(row=row_num, column=3, value=entry["well"])
-        if entry["oil_loss"]:
-            ws.cell(row=row_num, column=4, value=round(entry["oil_loss"], 1))
-        if entry["gas_loss"]:
-            ws.cell(row=row_num, column=5, value=round(entry["gas_loss"], 3))
-        if entry["wi_loss"]:
-            ws.cell(row=row_num, column=6, value=round(entry["wi_loss"], 1))
-        # Column 7: blank (for alignment with Gains table)
-        ws.cell(row=row_num, column=8, value=entry["remarks"])
-        ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
-        ws.cell(row=row_num, column=9, value=entry["short_remark"])
-        ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
+    # ---- Write Tables Dynamically ----
+    cur_row = 1
 
-    woj_last_row = woj_start_row + len(woj_data) - 1 if woj_data else woj_start_row
+    # Table 1: Gain
+    ws.cell(row=cur_row, column=1, value="GAIN POST WOJ/ST/DRILLING")
+    ws.merge_cells(start_row=cur_row, start_column=1, end_row=cur_row, end_column=9)
+    ws.cell(row=cur_row, column=1).alignment = Alignment(horizontal="center")
+    ws.cell(row=cur_row, column=1).font = Font(bold=True, size=12)
+    cur_row += 1
 
-    # Write flowback data - rows 363 to (363 + len(flowback_data) - 1)
-    # Headers: Date, Platform/Complex, Well(s), (blank), (blank), (blank),
-    # (blank), Remarks, Short Remark (cols 1-9, col 7 blank for alignment)
-    for idx, entry in enumerate(flowback_data):
-        row_num = flowback_start_row + idx
-        ws.cell(row=row_num, column=1, value=entry["date"])
-        ws.cell(row=row_num, column=1).number_format = "DD-MMM-YY"
-        ws.cell(row=row_num, column=2, value=entry["platform"])
-        ws.cell(row=row_num, column=3, value=entry["well"])
-        # Column 7: blank (for alignment with Gains table)
-        ws.cell(row=row_num, column=8, value=entry["remarks"])
-        ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
-        ws.cell(row=row_num, column=9, value=entry["short_remark"])
-        ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
+    for col, header in enumerate(gain_headers, start=1):
+        c_cell = ws.cell(row=cur_row, column=col, value=header)
+        c_cell.font = Font(bold=True, color="FFFFFF")
+        c_cell.fill = PatternFill(start_color="FFC000", end_color="FFC000", fill_type="solid")
+        c_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    cur_row += 1
 
-    flowback_last_row = flowback_start_row + len(flowback_data) - 1 if flowback_data else flowback_start_row
-
-    # Build gain data - deduplicated by day
-    gain_data = []
-    for (date, well, platform), entries in gain_entries.items():
-        total_oil_gain = sum(e[2] for e in entries if e[2] is not None)
-        total_gas_gain = sum(e[3] for e in entries if e[3] is not None)
-        total_wi_gain = sum(e[4] for e in entries if len(e) > 4 and e[4] is not None)
-        remarks = "; ".join(set(e[1] for e in entries))
-        # Generate short remark using the shorten_remark function
-        short_remark = shorten_remark(remarks)
-        # Classify as New Input or Baseline based on diversion patterns
-        classification = classify_new_input_baseline(remarks)
-        gain_data.append({
-            "date": date,
-            "platform": platform,
-            "well": well,
-            "oil_gain": total_oil_gain,
-            "gas_gain": total_gas_gain,
-            "wi_gain": total_wi_gain,
-            "classification": classification,
-            "remarks": remarks,
-            "short_remark": short_remark
-        })
-
-    gain_data.sort(key=lambda x: x["date"])
-
-    # =========================================================================
-    # MANUAL OVERRIDES — corrections that the auto-extraction gets wrong.
-    # These are applied every run so they survive regeneration.
-    # =========================================================================
-    from datetime import datetime as _dt
-    _GAIN_OVERRIDES = [
-        # Issue 1 — NT#4 tested 10-Apr-26: remark says "245 BOPD and 196 BOPD
-        #   respectively" for NT#2 and NT#4; auto-extraction assigns 245 to both.
-        {
-            "date": _dt(2026, 4, 10),
-            "well": "NT#4",
-            "set": {"oil_gain": 196.0},
-        },
-        # Issue 2a — S1-6#6H 11-Jun-26: remark says "Oil-140 BOPD"; extraction
-        #   misses it (no canonical "Oil gain:" prefix), leaving oil_gain = 0.
-        {
-            "date": _dt(2026, 6, 11),
-            "well": "S1-6#6H",
-            "set": {"oil_gain": 140.0},
-        },
-        # Issue 4 — S1-4#9Z 30-Oct-26: gas gain extracted as 70 MMSCMD
-        #   (raw SCMD value not converted); correct value is 0.009 MMSCMD.
-        {
-            "date": _dt(2026, 10, 30),
-            "well": "S1-4#9Z",
-            "set": {"gas_gain": 0.009, "oil_gain": None},
-        },
-    ]
-    _GAIN_REMOVE = [
-        # Issue 2b — S1-6#ABAN 11-Jun-26: duplicate row of S1-6#6H above.
-        {"date": _dt(2026, 6, 11), "well": "S1-6#ABAN"},
-        # Issue 3  — WA#12H 20-Aug-26: 3.2 is max injection rate (bbl/min),
-        #   not an oil gain; the entire row must be removed.
-        {"date": _dt(2026, 8, 20), "well": "WA#12H"},
-    ]
-
-    # Apply removals
-    gain_data = [
-        e for e in gain_data
-        if not any(
-            e["date"].date() == r["date"].date() and e["well"] == r["well"]
-            for r in _GAIN_REMOVE
-        )
-    ]
-    # Apply field overrides
-    for entry in gain_data:
-        for ovr in _GAIN_OVERRIDES:
-            if entry["date"].date() == ovr["date"].date() and entry["well"] == ovr["well"]:
-                for field, val in ovr["set"].items():
-                    entry[field] = val
-    # =========================================================================
-
-    # Write gain data - rows 3 to (3 + len(gain_data) - 1)
-    # Headers: Date, Platform/Complex, Well(s), Oil Gain (Bbls), Gas Gain (MMSCM), WI Gain (Bbls),
-    # New Input/Baseline, Remarks, Short Remark (cols 1-9)
+    gain_start_row = cur_row
     for idx, entry in enumerate(gain_data):
         row_num = gain_start_row + idx
         ws.cell(row=row_num, column=1, value=entry["date"])
@@ -3371,50 +3257,26 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
         ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
         ws.cell(row=row_num, column=9, value=entry["short_remark"])
         ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
+    cur_row = gain_start_row + len(gain_data) if gain_data else gain_start_row
+    cur_row += 3
 
-    gain_last_row = gain_start_row + len(gain_data) - 1 if gain_data else gain_start_row
+    # Table 2: Diverted
+    ws.cell(row=cur_row, column=1, value="DIVERTED TO G/H - NO GAIN")
+    ws.merge_cells(start_row=cur_row, start_column=1, end_row=cur_row, end_column=9)
+    ws.cell(row=cur_row, column=1).alignment = Alignment(horizontal="center")
+    ws.cell(row=cur_row, column=1).font = Font(bold=True, size=12)
+    cur_row += 1
 
-    # Build diverted (no gain) data - deduplicated by day
-    diverted_data = []
-    for (date, well, platform), entries in diverted_entries.items():
-        total_oil_gain = sum(e[2] for e in entries if e[2] is not None)
-        total_gas_gain = sum(e[3] for e in entries if e[3] is not None)
-        total_wi_gain = sum(e[4] for e in entries if len(e) > 4 and e[4] is not None)
-        remarks = "; ".join(set(e[1] for e in entries))
-        short_remark = shorten_remark(remarks)
-        diverted_data.append({
-            "date": date,
-            "platform": platform,
-            "well": well,
-            "oil_gain": total_oil_gain,
-            "gas_gain": total_gas_gain,
-            "wi_gain": total_wi_gain,
-            "remarks": remarks,
-            "short_remark": short_remark
-        })
-
-    diverted_data.sort(key=lambda x: x["date"])
-
-    # Rows 101-120: blank separator (already defined above)
-
-    # Write Diverted No Gain title at row 121
-    ws.cell(row=diverted_start_row, column=1, value="DIVERTED TO G/H - NO GAIN")
-    ws.merge_cells(start_row=diverted_start_row, start_column=1, end_row=diverted_start_row, end_column=9)
-    ws.cell(row=diverted_start_row, column=1).alignment = Alignment(horizontal="center")
-    ws.cell(row=diverted_start_row, column=1).font = Font(bold=True, size=12)
-
-    # Write Diverted headers at row 122 (9 columns like Gains, blank at col 7 for alignment)
-    diverted_headers = ["Date", "Platform/Complex", "Well(s)", "Oil", "Gas", "WI", "", "Remarks", "Short Remark"]
     for col, header in enumerate(diverted_headers, start=1):
-        ws.cell(row=diverted_start_row+1, column=col, value=header)
-        ws.cell(row=diverted_start_row+1, column=col).font = Font(bold=True, color="FFFFFF")
-        ws.cell(row=diverted_start_row+1, column=col).fill = PatternFill(start_color="808080", end_color="808080", fill_type="solid")
-        ws.cell(row=diverted_start_row+1, column=col).alignment = Alignment(horizontal="center", vertical="center")
+        c_cell = ws.cell(row=cur_row, column=col, value=header)
+        c_cell.font = Font(bold=True, color="FFFFFF")
+        c_cell.fill = PatternFill(start_color="808080", end_color="808080", fill_type="solid")
+        c_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    cur_row += 1
 
-    # Write diverted data starting at row 123
-    # Column 7 left blank for alignment with Gains table (which has New Input/Baseline there)
+    diverted_start_row = cur_row
     for idx, entry in enumerate(diverted_data):
-        row_num = diverted_start_row + 2 + idx
+        row_num = diverted_start_row + idx
         ws.cell(row=row_num, column=1, value=entry["date"])
         ws.cell(row=row_num, column=1).number_format = "DD-MMM-YY"
         ws.cell(row=row_num, column=2, value=entry["platform"])
@@ -3425,236 +3287,139 @@ def build_well_status_sheet(wb, shortfall_remarks, normalized_platform_lookup=No
             ws.cell(row=row_num, column=5, value=round(entry["gas_gain"], 3))
         if entry["wi_gain"]:
             ws.cell(row=row_num, column=6, value=round(entry["wi_gain"], 1))
-        # Column 7: blank (for alignment with Gains table)
+        ws.cell(row=row_num, column=8, value=entry["remarks"])
+        ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
+        ws.cell(row=row_num, column=9, value=entry["short_remark"])
+        ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
+    cur_row = diverted_start_row + len(diverted_data) if diverted_data else diverted_start_row
+    cur_row += 3
+
+    # Table 3: WOJ
+    ws.cell(row=cur_row, column=1, value="WELLS UNDER WOJ (Handover to Rig)")
+    ws.merge_cells(start_row=cur_row, start_column=1, end_row=cur_row, end_column=9)
+    ws.cell(row=cur_row, column=1).alignment = Alignment(horizontal="center")
+    ws.cell(row=cur_row, column=1).font = Font(bold=True, size=12)
+    cur_row += 1
+
+    for col, header in enumerate(woj_headers, start=1):
+        c_cell = ws.cell(row=cur_row, column=col, value=header)
+        c_cell.font = Font(bold=True, color="FFFFFF")
+        c_cell.fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        c_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    cur_row += 1
+
+    woj_start_row = cur_row
+    for idx, entry in enumerate(woj_data):
+        row_num = woj_start_row + idx
+        ws.cell(row=row_num, column=1, value=entry["date"])
+        ws.cell(row=row_num, column=1).number_format = "DD-MMM-YY"
+        ws.cell(row=row_num, column=2, value=entry["platform"])
+        ws.cell(row=row_num, column=3, value=entry["well"])
+        if entry["oil_loss"]:
+            ws.cell(row=row_num, column=4, value=round(entry["oil_loss"], 1))
+        if entry["gas_loss"]:
+            ws.cell(row=row_num, column=5, value=round(entry["gas_loss"], 3))
+        if entry["wi_loss"]:
+            ws.cell(row=row_num, column=6, value=round(entry["wi_loss"], 1))
+        ws.cell(row=row_num, column=8, value=entry["remarks"])
+        ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
+        ws.cell(row=row_num, column=9, value=entry["short_remark"])
+        ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
+    cur_row = woj_start_row + len(woj_data) if woj_data else woj_start_row
+    cur_row += 3
+
+    # Table 4: Flowback
+    ws.cell(row=cur_row, column=1, value="WELLS UNDER FLOWBACK")
+    ws.merge_cells(start_row=cur_row, start_column=1, end_row=cur_row, end_column=9)
+    ws.cell(row=cur_row, column=1).alignment = Alignment(horizontal="center")
+    ws.cell(row=cur_row, column=1).font = Font(bold=True, size=12)
+    cur_row += 1
+
+    for col, header in enumerate(flowback_headers, start=1):
+        c_cell = ws.cell(row=cur_row, column=col, value=header)
+        c_cell.font = Font(bold=True, color="FFFFFF")
+        c_cell.fill = PatternFill(start_color="70AD47", end_color="70AD47", fill_type="solid")
+        c_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    cur_row += 1
+
+    flowback_start_row = cur_row
+    for idx, entry in enumerate(flowback_data):
+        row_num = flowback_start_row + idx
+        ws.cell(row=row_num, column=1, value=entry["date"])
+        ws.cell(row=row_num, column=1).number_format = "DD-MMM-YY"
+        ws.cell(row=row_num, column=2, value=entry["platform"])
+        ws.cell(row=row_num, column=3, value=entry["well"])
         ws.cell(row=row_num, column=8, value=entry["remarks"])
         ws.cell(row=row_num, column=8).alignment = Alignment(wrap_text=True, vertical="top")
         ws.cell(row=row_num, column=9, value=entry["short_remark"])
         ws.cell(row=row_num, column=9).alignment = Alignment(wrap_text=True, vertical="top")
 
-    diverted_last_row = diverted_start_row + 2 + len(diverted_data) - 1 if diverted_data else diverted_start_row + 2
-
-    # ---- Column widths ----
-    # ALL tables now have 9 columns for uniform appearance
-    # Gains: Col G = New Input/Baseline
-    # Others (Diverted, WOJ, Flowback): Col G = blank (for alignment)
-    # A: Date, B: Platform/Complex, C: Well(s), D-F: numeric value columns,
-    # G: New Input/Baseline or blank, H: Remarks, I: Short Remark
+    # Column widths
     ws.column_dimensions["A"].width = 14
     ws.column_dimensions["B"].width = 18
     ws.column_dimensions["C"].width = 25
     ws.column_dimensions["D"].width = 16
     ws.column_dimensions["E"].width = 18
     ws.column_dimensions["F"].width = 16
-    ws.column_dimensions["G"].width = 18  # New Input/Baseline column
-    ws.column_dimensions["H"].width = 80  # Remarks
-    ws.column_dimensions["I"].width = 55  # Short Remark
+    ws.column_dimensions["G"].width = 18
+    ws.column_dimensions["H"].width = 80
+    ws.column_dimensions["I"].width = 55
 
     ws.freeze_panes = "A3"
     if ws.max_row > 1:
         ws.auto_filter.ref = f"A2:I{ws.max_row}"
 
 
+def expand_multi_well_losses(text):
+    well_pat = re.compile(r"\b([A-Za-z0-9\-]{1,10}\s*#\s*[A-Za-z0-9/]+)")
+    loss_matches = re.findall(r"([\d,]+\.?\d*)\s*(?:bbls?|bbl|bopd|mmscm|scmd|bwpd)\b", text, re.IGNORECASE)
 
-def build_leakage_sheet(wb, shortfall_remarks, mh_total_with_platforms):
-    """Creates a dedicated 'Leakage' sheet tracking all leakage-related events
-    extracted from the DPR shortfall remarks. Consecutive leakage events for the
-    same well/equipment with identical loss quantities are consolidated into a
-    single entry with Start Date / End Date."""
-    ws = wb.create_sheet("Leakage")
-    headers = [
-        "Leak Start Date", "Leak End Date", "Platform/Complex", "Well / Line / Equipment",
-        "Type of Leakage", "Short Remark", "Oil Loss (BOPD)", "Gas Loss (MMSCMD)", "WI Loss (BWPD)",
-        "Full DPR Remark"
-    ]
-    ws.append(headers)
+    if len(well_pat.findall(text)) > 1 and len(loss_matches) > 1:
+        m_first = well_pat.search(text)
+        if m_first:
+            prefix = text[:m_first.start()].strip()
+            if prefix.endswith(":") or prefix.endswith("."):
+                prefix = prefix[:-1].strip()
+        else:
+            prefix = ""
 
-    # Header styling
-    fill_leakage = PatternFill(start_color="C00000", end_color="C00000", fill_type="solid")
-    style_range(ws, 1, len(headers), fill_leakage)
+        # Split the text, but protect content inside parentheses from being split
+        # Handle nested parentheses by protecting commas at any depth
+        def protect_commas_in_parens(text):
+            result = []
+            depth = 0
+            for char in text:
+                if char == '(':
+                    depth += 1
+                    result.append(char)
+                elif char == ')':
+                    depth -= 1
+                    result.append(char)
+                elif char == ',' and depth > 0:
+                    result.append('\x00COMMA\x00')
+                else:
+                    result.append(char)
+            return ''.join(result)
 
-    # Keywords that classify an event as a leakage
-    leakage_keywords = [
-        "leak", "pfa leakage", "coflexi", "co-flexi", "clamp", "subsea",
-        "wfl issue", "trunk line", "flange leak", "pin hole", "pinhole"
-    ]
+        # Protect commas inside parentheses (including nested)
+        protected_text = protect_commas_in_parens(text)
 
-    # Combine regular shortfall remarks and inferred platform remarks
-    all_remarks = []
-    for d, p, text, ol, gl, wl, og, gg, wg in shortfall_remarks:
-        if p != "MH Total":
-            all_remarks.append((d, p, text, ol, gl, wl, og, gg, wg))
-    for d, plats, text, ol, gl, wl, og, gg, wg in mh_total_with_platforms:
-        # Expand each platform in the set to individual rows
-        for p in sorted(plats):
-            all_remarks.append((d, p, text, ol, gl, wl, og, gg, wg))
+        # Now split on commas, semicolons, and "and"
+        clauses = re.split(r"[,;]|\s+and\s+", protected_text)
 
-    # Sort chronologically, then by platform
-    all_remarks.sort(key=lambda x: (x[0], x[1]))
-
-    # Extract leakage events with well/equipment identification
-    leakage_events = []
-    for d, p, text, ol, gl, wl, og, gg, wg in all_remarks:
-        text_lower = text.lower()
-        if any(kw in text_lower for kw in leakage_keywords):
-            # Generate short remark and extract affected well/equipment
-            short_rem = shorten_remark(text, complex_label=p)
-
-            # Determine leakage type: "Subsurface" if text contains subsurface/sub-surface/subsea/sub-sea
-            leakage_type = "Subsurface" if any(kw in text_lower for kw in ("subsurface", "sub-surface", "subsea", "sub-sea")) else "Surface"
-
-            # PRIORITY 1: Try to extract pipeline/trunk line identifiers first
-            # Normalize quotes, unicode dashes and arrows for robust matching
-            norm_text = text.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", '"').replace("\u2019", '"')
-            norm_text = norm_text.replace("\u2013", "-").replace("\u2014", "-").replace("\u2011", "-").replace("\u2192", "->")
-
-            # PRIORITY FIX #1: Enhanced pipeline/trunk line pattern extraction
-            # Match patterns like "18\" RS-15", "12\" SE-MSP", "12\" SK", etc.
-            # Try multiple patterns in priority order to catch all variations:
-
-            # Pattern 1: Pipe size with platform/segment code followed by arrow/to/line keywords
-            # (e.g., "18\" RS-15-->SHG", "12\" SE-MSP to", "12\" SE-MSP line")
-            m_line = re.search(
-                r'(\d+["\']\s*[A-Z]{2,4}(?:[\-][A-Z0-9]+)*)(?=\s*(?:-->|->|->|->|\bto\b|\bline\b|\bWFL\b|\bW/F\b|\btrunk\b))',
-                norm_text, re.IGNORECASE
-            )
-
-            # Pattern 2: If not found, try bare pipe size with platform/segment code
-            # This catches cases like "12\" SE-MSP leakage" where no explicit direction marker follows
-            if not m_line:
-                m_line = re.search(
-                    r'(\d+["\']\s*[A-Z]{2,4}(?:[\-][A-Z0-9]+)*)',
-                    norm_text, re.IGNORECASE
-                )
-
-            if m_line:
-                well_str = m_line.group(1).strip()
-                # Normalize spacing: ensure space after quote (18"RS-15 -> 18" RS-15)
-                well_str = re.sub(r'(\d+)"([A-Za-z])', r'\1" \2', well_str)
-            else:
-                # PRIORITY 2: Extract well tokens (LA#6Y, WO-16A#5, etc.)
-                wells = _extract_well_tokens_all(text)
-                # Filter out field joint identifiers (J#1, J#3, J#4, Well#3, etc.)
-                # when they appear alongside actual well identifiers
-                wells_filtered = []
-                for w in wells:
-                    # Skip if it's a field joint pattern (single letter J/F followed by #digit)
-                    # or generic "Well#digit" pattern
-                    if re.match(r'^[JFjf]#\d+$', w) or re.match(r'^Well#\d+$', w, re.IGNORECASE):
-                        # Only include if it's the ONLY identifier found
-                        if len(wells) == 1:
-                            wells_filtered.append(w)
-                    else:
-                        wells_filtered.append(w)
-
-                well_str = ", ".join(wells_filtered) if wells_filtered else ""
-
-            # Normalize well/equipment identifier for consistent grouping
-            # Remove trailing dashes/arrows, normalize spacing
-            if well_str:
-                well_str_normalized = re.sub(r'[-->]+$', '', well_str).strip()
-                well_str_normalized = re.sub(r'\s+', ' ', well_str_normalized)
-            else:
-                well_str_normalized = well_str
-
-            leakage_events.append((d, p, well_str_normalized, leakage_type, short_rem, ol, gl, wl, text))
-
-    # Group by (well_id, oil_loss, gas_loss, wi_loss) to consolidate ALL events with same losses
-    # Even if there are gaps in dates, if the loss quantities match, it's one consolidated entry
-    from collections import defaultdict
-    groups = defaultdict(list)
-
-    for event in leakage_events:
-        d, p, well_str, leakage_type, short_rem, ol, gl, wl, text = event
-        # Key is (well_id, leakage_type, oil_loss, gas_loss, wi_loss) - ignore platform
-        # This allows RS-15 across MH Total and SHP to be consolidated if losses match
-        key = (well_str, leakage_type, ol, gl, wl)
-        groups[key].append({
-            'date': d,
-            'platform': p,
-            'well': well_str,
-            'leakage_type': leakage_type,
-            'short_remark': short_rem,
-            'oil_loss': ol,
-            'gas_loss': gl,
-            'wi_loss': wl,
-            'full_remark': text
-        })
-
-    # Process each group - consolidate all dates with same well+loss quantities into one entry
-    consolidated = []
-    for key, events in groups.items():
-        # Sort events by date to get earliest and latest
-        events.sort(key=lambda x: x['date'])
-
-        well_id, leakage_type, oil_loss, gas_loss, wi_loss = key
-
-        # Take the earliest and latest dates
-        start_date = events[0]['date']
-        end_date = events[-1]['date']
-
-        # Use the most recent (last) event's remark and platform
-        last_event = events[-1]
-
-        # Generate a consolidated remark from the last event's full remark
-        consolidated_remark = shorten_remark(last_event['full_remark'],
-                                            oil_gain=oil_loss,
-                                            gas_gain=gas_loss,
-                                            complex_label=last_event['platform'])
-
-        consolidated.append({
-            'start_date': start_date,
-            'end_date': end_date,
-            'platform': last_event['platform'],
-            'well': well_id,
-            'leakage_type': leakage_type,
-            'short_remark': consolidated_remark,
-            'oil_loss': oil_loss,
-            'gas_loss': gas_loss,
-            'wi_loss': wi_loss,
-            'full_remark': last_event['full_remark']
-        })
-
-    # Sort consolidated results by start date for chronological display
-    consolidated.sort(key=lambda x: x['start_date'])
-
-    # Write consolidated events to sheet
-    for event in consolidated:
-        ws.append([
-            event['start_date'],
-            event['end_date'] if event['end_date'] != event['start_date'] else None,
-            event['platform'],
-            event['well'],
-            event['leakage_type'],
-            event['short_remark'],
-            event['oil_loss'],
-            event['gas_loss'],
-            event['wi_loss'],
-            event['full_remark']
-        ])
-
-    # Formatting and widths - now 10 columns total (A-J)
-    ws.column_dimensions["A"].width = 14
-    ws.column_dimensions["B"].width = 14
-    ws.column_dimensions["C"].width = 18
-    ws.column_dimensions["D"].width = 25
-    ws.column_dimensions["E"].width = 15  # Type of Leakage
-    ws.column_dimensions["F"].width = 50  # Short Remark
-    ws.column_dimensions["G"].width = 15  # Oil Loss
-    ws.column_dimensions["H"].width = 18  # Gas Loss
-    ws.column_dimensions["I"].width = 15  # WI Loss
-    ws.column_dimensions["J"].width = 70  # Full DPR Remark
-
-    for r in range(2, ws.max_row + 1):
-        if ws.cell(row=r, column=1).value:
-            ws.cell(row=r, column=1).number_format = "DD-MMM-YY"
-        if ws.cell(row=r, column=2).value:
-            ws.cell(row=r, column=2).number_format = "DD-MMM-YY"
-        ws.cell(row=r, column=6).alignment = Alignment(wrap_text=True, vertical="top")
-        ws.cell(row=r, column=10).alignment = Alignment(wrap_text=True, vertical="top")
-
-    ws.freeze_panes = "D2"
-    if ws.max_row > 1:
-        ws.auto_filter.ref = f"A1:J{ws.max_row}"
+        expanded = []
+        for clause in clauses:
+            # Restore protected commas
+            clause_str = clause.replace('\x00COMMA\x00', ',').strip()
+            if not clause_str:
+                continue
+            if well_pat.search(clause_str) and re.search(r"([\d,]+\.?\d*)\s*(?:bbls?|bbl|bopd|mmscm|scmd|bwpd)\b", clause_str, re.IGNORECASE):
+                if prefix and not clause_str.lower().startswith(prefix[:15].lower()):
+                    clause_str = f"{prefix}: {clause_str}"
+                expanded.append(clause_str)
+        if expanded:
+            return expanded
+    return [text]
 
 
 def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_with_platforms, well_to_platform=None, normalized_platform_lookup=None):
@@ -3719,6 +3484,9 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
         # Priority 1: Check for Instrumentation (highest priority - even if leakage is mentioned)
         if "ssv" in tl or "sssv" in tl:
             return "Instrumentation"
+        # Priority 1.5: Flare constraints (before planned shutdown)
+        if any(kw in tl for kw in ["avoid flare", "reduce flare", "minimize flare", "minimize flaring", "avoid flaring", "reduce flaring", "flare", "flaring"]):
+            return "Process"
         if "mtpbp shutdown" in tl or "planned shutdown" in tl or (("shutdown" in tl or "gg wash" in tl) and not any(k in tl for k in ["trip", "tripped", "fsd", "psd", "esd", "leak", "leakage"])):
             return "Planned"
         # Check for leakage but exclude "no leakage" cases
@@ -3755,6 +3523,10 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
                 return "PGC/TG/MIP NA"
             return "Others"
         elif cat == "Process":
+            # Flare constraints - highest priority under Process for any flaring-related remark
+            if any(kw in tl for kw in ["avoid flare", "reduce flare", "minimize flare", "minimize flaring", "avoid flaring", "reduce flaring", "flare", "flaring"]):
+                return "Flare constraints"
+
             if "wo-16a#5" in tl and "intermittently" in tl:
                 return "Others"
             if "hp pump p-7115" in tl:
@@ -3773,8 +3545,12 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             # Stimulation - added 'storm choke'
             if any(kw in tl for kw in ["wire line job", "wireline", "stimulation job", "stimulation", "maj job", "solvent job", "solvent treatment", "dpras", "glv", "cv", "hole probe", "emg hang", "acid job", "acid-spot", "acid spot", "storm choke"]):
                 return "Stimulation"
+            # Flare constraints - check before well issue
+            if any(kw in tl for kw in ["avoid flare", "reduce flare", "minimize flare", "minimize flaring", "avoid flaring", "reduce flaring", "flare", "flaring"]):
+                return "Flare constraints"
+
             # Well issue - enhanced keywords
-            if any(kw in tl for kw in ["no flow", "well found cold", "found cold", "drop in liquid rate", "decrease in liquid rate", "oil production", "increase in w/c", "inc in w/c", "increase in watercut", "watercut", "w/c", "well closed", "wells closed", "well opened", "wells opened", "suboptimal parameter", "low pneumatic", "decline in production", "oil rate decline", "production decline", "decline in rate", "ceased to flow", "well closed intermittently", "profil modification job", "well temperature down", "low temperature", "well ceased", "temperature down", "hole proved", "tubing annulus communication", "tac", "ctc", "casing-tubing communication", "fish located", "fish", "increase in water cut", "suboptimal temperature", "decline in liq production", "base instruction"]):
+            if any(kw in tl for kw in ["no flow", "well found cold", "found cold", "drop in liquid rate", "decrease in liquid rate", "oil production", "increase in w/c", "inc in w/c", "increase in watercut", "watercut", "w/c", "well closed", "wells closed", "well opened", "wells opened", "suboptimal parameter", "low pneumatic", "decline in production", "oil rate decline", "production decline", "decline in rate", "ceased to flow", "well closed intermittently", "profil modification job", "well temperature down", "low temperature", "well ceased", "temperature down", "drop in temperature", "temperature drop", "hole proved", "tubing annulus communication", "tac", "ctc", "casing-tubing communication", "fish located", "fish", "increase in water cut", "suboptimal temperature", "decline in liq production", "base instruction"]):
                 return "Well issue"
             if any(kw in tl for kw in ["mlp", "mpl", "constraint of pumping", "constraint in pumping", "pumping constraint", "pressure upto", "increase in pressure", "ih: wf cargo"]):
                 return "MLP Issue"
@@ -3884,6 +3660,12 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
         except (ValueError, TypeError):
             oil_v, gas_v, wi_v = None, None, None
 
+        text_upper = text.upper()
+        if any(kw in text_upper for kw in ["LSW", "HSW", "WATER INJECTION", "LSWI", "WI LOSS"]):
+            if wi_v is None and oil_v is not None:
+                wi_v = oil_v
+            oil_v = None
+
         if not oil_v and not gas_v and not wi_v:
             continue
 
@@ -3918,8 +3700,24 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
         if not bullets:
             bullets = [text.strip()]
 
+        expanded_bullets = []
         for bullet in bullets:
+            expanded_bullets.extend(expand_multi_well_losses(bullet))
+
+        for bullet in expanded_bullets:
             bullet_text = "• " + bullet if not bullet.startswith("•") else bullet
+
+            # Extract values specific to this bullet/chunk (not from parent remark)
+            b_vals = extract_values(bullet_text)
+            b_oil = b_vals.get("oil_loss")
+            b_gas = b_vals.get("gas_loss")
+            b_wi  = b_vals.get("wi_loss")
+
+            text_upper = bullet_text.upper()
+            if any(kw in text_upper for kw in ["LSW", "HSW", "WATER INJECTION", "LSWI", "WI LOSS"]):
+                if b_wi is None and b_oil is not None:
+                    b_wi = b_oil
+                b_oil = None
 
             # Normalize text for deduplication
             clean_bullet = re.sub(r'\s*\[.*?\]', '', bullet_text).strip()
@@ -3929,9 +3727,9 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             # GLOBAL DEDUPLICATION: Check if this remark was already processed
             # This prevents duplicates from Major Losses + Individual Platform sections
             global_dedup_key = (date_key, norm_text,
-                               round(oil_v, 2) if oil_v else None,
-                               round(gas_v, 6) if gas_v else None,
-                               round(wi_v, 2) if wi_v else None)
+                               round(b_oil, 2) if b_oil else None,
+                               round(b_gas, 6) if b_gas else None,
+                               round(b_wi, 2) if b_wi else None)
             if global_dedup_key in global_dedup:
                 continue  # Already processed - skip
 
@@ -3941,7 +3739,7 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
             # If remark starts with BHS, it's for BHS only
             remark_upper = norm_text.upper()
 
-            bullet_cplx = norm_complex(platform, bullet_text, wi_loss_qty=wi_v)
+            bullet_cplx = norm_complex(platform, bullet_text, wi_loss_qty=b_wi)
             if bullet_cplx == "MH Total" or not bullet_cplx:
                 if platform == "MH Total":
                     bullet_inferred = infer_platforms(bullet_text, well_to_platform, normalized_platform_lookup)
@@ -3980,9 +3778,9 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
 
             # Per-platform dedup key
             dedup_key = (date_key, bullet_cplx, norm_text,
-                        round(oil_v, 2) if oil_v else None,
-                        round(gas_v, 6) if gas_v else None,
-                        round(wi_v, 2) if wi_v else None)
+                        round(b_oil, 2) if b_oil else None,
+                        round(b_gas, 6) if b_gas else None,
+                        round(b_wi, 2) if b_wi else None)
             if dedup_key not in seen_keys:
                 seen_keys.add(dedup_key)
                 short_rem = shorten_remark(bullet_text, complex_label=bullet_cplx)
@@ -3991,9 +3789,9 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
                     "complex":      bullet_cplx,
                     "category":     main_cat,
                     "sub_category": sub_cat,
-                    "oil_loss":     oil_v if oil_v and oil_v > 0 else None,
-                    "gas_loss":     gas_v if gas_v and gas_v > 0 else None,
-                    "wi_loss":      wi_v  if wi_v  and wi_v  > 0 else None,
+                    "oil_loss":     b_oil if b_oil and b_oil > 0 else None,
+                    "gas_loss":     b_gas if b_gas and b_gas > 0 else None,
+                    "wi_loss":      b_wi  if b_wi  and b_wi  > 0 else None,
                     "reason":       bullet_text,
                     "short_remark": short_rem,
                 })
