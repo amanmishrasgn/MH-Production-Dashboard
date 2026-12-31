@@ -1085,6 +1085,7 @@
                 <option value="">Gain / Decline</option>
                 <option value="gain">Gain</option>
                 <option value="decline">Decline</option>
+                <option value="no_change">No change</option>
               </select>
               <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Complexes</option>
@@ -3660,10 +3661,14 @@ function renderGainsSection() {
 
         const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
         const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
+        const variance = endVal - startVal;
+        const isGain = variance > 0;
+        const isDecline = variance < 0;
+        const isNoChange = variance === 0;
 
-        const isDecline = endVal < startVal;
         if (statusFilter === 'decline' && !isDecline) return false;
-        if (statusFilter === 'gain' && isDecline) return false;
+        if (statusFilter === 'gain' && !isGain) return false;
+        if (statusFilter === 'no_change' && !isNoChange) return false;
       }
     }
     return true;
