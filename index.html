@@ -1087,9 +1087,18 @@
                 <option value="decline">Decline</option>
                 <option value="no_change">No change</option>
               </select>
-              <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
+              <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Complex">
                 <option value="">All Complexes</option>
               </select>
+              <div id="complexCheckboxes" style="margin: 8px 0;">
+                <label><input type="checkbox" value="SHP" class="cplx-chbx" checked> SHP</label>
+                <label><input type="checkbox" value="MHN" class="cplx-chbx" checked> MHN</label>
+                <label><input type="checkbox" value="BHS" class="cplx-chbx" checked> BHS</label>
+                <label><input type="checkbox" value="ICP" class="cplx-chbx" checked> ICP</label>
+                <label><input type="checkbox" value="WO-16" class="cplx-chbx" checked> WO-16</label>
+                <label><input type="checkbox" value="CL-7" class="cplx-chbx" checked> CL-7</label>
+              </div>
+
               <select id="gainWcFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Well Class">
                 <option value="">All Well Classes</option>
                 <option value="GA">GA</option>
@@ -1097,6 +1106,12 @@
                 <option value="WG">WG</option>
                 <option value="WI">WI</option>
               </select>
+              <div id="wcCheckboxes" style="margin: 8px 0;">
+                <label><input type="checkbox" value="GA" class="wc-chbx" checked> GA</label>
+                <label><input type="checkbox" value="OI" class="wc-chbx" checked> OI</label>
+                <label><input type="checkbox" value="WG" class="wc-chbx" checked> WG</label>
+                <label><input type="checkbox" value="WI" class="wc-chbx" checked> WI</label>
+              </div>
               <select id="gainMetricFilter" class="date-input" onchange="renderGainsSection()" title="Select Metric">
                 <option value="oil">Oil (BOPD)</option>
                 <option value="liquid">Liquid (BLPD)</option>
@@ -3536,6 +3551,12 @@ function renderGainsSection() {
   const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
   const wcFilter = document.getElementById('gainWcFilter')?.value || '';
 
+  // Multi-select support: get all checked checkboxes
+  const cplxChbs = document.querySelectorAll('.cplx-chbx:checked');
+  const selectedComplexes = Array.from(cplxChbs).map(cb => cb.value);
+  const wcChbs = document.querySelectorAll('.wc-chbx:checked');
+  const selectedWCs = Array.from(wcChbs).map(cb => cb.value);
+
   const isGain = (currentGainSection === 'gains');
 
   // Update KPI labels based on section
@@ -3615,8 +3636,9 @@ function renderGainsSection() {
     const cx = r.complex || '';
     const well = r.well || '';
     const typ = r.type || '';
-    if (cplxFilter && cx !== cplxFilter) return false;
+    if (cplxFilter && !selectedComplexes.includes(cx)) return false;
     if (typeFilter && typ !== typeFilter) return false;
+    if (selectedWCs.length > 0 && !selectedWCs.includes(r.well_class || '')) return false;
     if (searchTxt) {
       const txt = (well + ' ' + cx + ' ' + (r.well_class || '') + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
@@ -3649,9 +3671,8 @@ function renderGainsSection() {
     const well = r.well || '';
     const typ = r.type || '';
     const wc = r.well_class || '';
-    if (cplxFilter && cx !== cplxFilter) return false;
-    if (typeFilter && typ !== typeFilter) return false;
-    if (wcFilter && wc !== wcFilter) return false;
+    if (selectedComplexes.length > 0 && !selectedComplexes.includes(cx)) return false;
+    if (selectedWCs.length > 0 && wc !== '' && !selectedWCs.includes(wc)) return false;
     if (searchTxt) {
       const txt = (well + ' ' + cx + ' ' + wc + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
