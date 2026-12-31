@@ -4146,12 +4146,35 @@ function renderGainsSection() {
 
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
         let variance = 0;
+        let dynamicReasons = r.reasons || '-';
         if (validMonths.length >= 2) {
           const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
           const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
           const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
           const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
           variance = endVal - startVal;
+
+          // Dynamic reasons based on metric change between start and end month of date range
+          if (metric === 'oil') {
+            const liqDecreased = (mData[sMonth]?.liquid ?? 0) > (mData[eMonth]?.liquid ?? 0);
+            const waterIncreased = (mData[sMonth]?.water_content ?? 0) < (mData[eMonth]?.water_content ?? 0);
+            if (variance < 0) {
+              dynamicReasons = liqDecreased && waterIncreased ? 'Both'
+                : liqDecreased ? 'Decrease in Liquid'
+                : waterIncreased ? 'Increase in Water Content'
+                : 'Other / GOR / Well Closure';
+            } else if (variance > 0) {
+              dynamicReasons = 'Gain';
+            } else {
+              dynamicReasons = 'Stable / No Change';
+            }
+          } else if (metric === 'liquid') {
+            dynamicReasons = variance < 0 ? 'Decrease in Liquid' : variance > 0 ? 'Gain' : 'Stable / No Change';
+          } else if (metric === 'gas') {
+            dynamicReasons = variance < 0 ? 'Decrease in Gas' : variance > 0 ? 'Gain' : 'Stable / No Change';
+          } else if (metric === 'water') {
+            dynamicReasons = variance > 0 ? 'Increase in Water Content' : variance < 0 ? 'Decrease in Water Content' : 'Stable / No Change';
+          }
         }
 
         const tr = document.createElement('tr');
@@ -4162,7 +4185,7 @@ function renderGainsSection() {
           <td>${r.test_date || '-'}</td>
           ${baseMonthTds}
           <td style="color: ${variance >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${variance.toLocaleString(undefined, {maximumFractionDigits:1})}</td>
-          <td>${r.reasons || '-'}</td>
+          <td>${dynamicReasons}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -4313,15 +4336,38 @@ async function exportGainTableData() {
 
       const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
       let variance = 0;
+      let dynamicReasons = r.reasons || '-';
       if (validMonths.length >= 2) {
         const sMonth = startDate ? allMonths.find(m => monthNameToYM(m) >= startDate.substring(0, 7)) : validMonths[0];
         const eMonth = endDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= endDate.substring(0, 7)) : validMonths[validMonths.length - 1];
         const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
         const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
         variance = endVal - startVal;
+
+        // Dynamic reasons based on metric change between start and end month of date range
+        if (metric === 'oil') {
+          const liqDecreased = (mData[sMonth]?.liquid ?? 0) > (mData[eMonth]?.liquid ?? 0);
+          const waterIncreased = (mData[sMonth]?.water_content ?? 0) < (mData[eMonth]?.water_content ?? 0);
+          if (variance < 0) {
+            dynamicReasons = liqDecreased && waterIncreased ? 'Both'
+              : liqDecreased ? 'Decrease in Liquid'
+              : waterIncreased ? 'Increase in Water Content'
+              : 'Other / GOR / Well Closure';
+          } else if (variance > 0) {
+            dynamicReasons = 'Gain';
+          } else {
+            dynamicReasons = 'Stable / No Change';
+          }
+        } else if (metric === 'liquid') {
+          dynamicReasons = variance < 0 ? 'Decrease in Liquid' : variance > 0 ? 'Gain' : 'Stable / No Change';
+        } else if (metric === 'gas') {
+          dynamicReasons = variance < 0 ? 'Decrease in Gas' : variance > 0 ? 'Gain' : 'Stable / No Change';
+        } else if (metric === 'water') {
+          dynamicReasons = variance > 0 ? 'Increase in Water Content' : variance < 0 ? 'Decrease in Water Content' : 'Stable / No Change';
+        }
       }
 
-      exportData.push([r.complex, r.well, r.well_class || '', r.test_date || '', ...baseRowVals, variance, r.reasons || '']);
+      exportData.push([r.complex, r.well, r.well_class || '', r.test_date || '', ...baseRowVals, variance, dynamicReasons]);
     });
   }
 
