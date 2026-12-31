@@ -3879,13 +3879,17 @@ function renderGainsSection() {
             }
           }
         } else {
-          // Base wells by month
-          const m = r.month;
-          const mYM = monthNameToYM(m);
-          if ((!globalStartDate || mYM >= globalStartDate.substring(0, 7)) && (!globalEndDate || mYM <= globalEndDate.substring(0, 7))) {
-            const mIdx = months.indexOf(m);
+          // Base wells by month - same logic as Well-wise losses tab of new inputs
+          const mData = r.monthly_data || {};
+          const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+          if (availableInActiveRange.length >= 2) {
+            const startVal = mData[availableInActiveRange[0]].oil;
+            const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
+            const variance = endVal - startVal;
+            const endM = availableInActiveRange[availableInActiveRange.length - 1];
+            const mIdx = months.indexOf(endM);
             if (mIdx !== -1) {
-              catTotals['ST'][mIdx] += (r.difference || 0);
+              catTotals['ST'][mIdx] += variance;
             }
           }
         }
@@ -3981,9 +3985,16 @@ function renderGainsSection() {
                 }
               }
             } else {
-              if (r.complex === cx) {
-                const mIdx = months.indexOf(r.month);
-                if (mIdx !== -1) cxMonthly[mIdx] += (r.difference || 0);
+              // Base wells by month - same logic as Well-wise losses tab
+              const mData = r.monthly_data || {};
+              const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+              if (availableInActiveRange.length >= 2) {
+                const startVal = mData[availableInActiveRange[0]].oil;
+                const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
+                const variance = endVal - startVal;
+                const endM = availableInActiveRange[availableInActiveRange.length - 1];
+                const mIdx = months.indexOf(endM);
+                if (mIdx !== -1) cxMonthly[mIdx] += variance;
               }
             }
           }
