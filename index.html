@@ -4136,8 +4136,10 @@ function renderGainsSection() {
         const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
         const metricKey = metric === 'water' ? 'water_content' : metric;
         let baseMonthTds = allMonths.map(m => {
+          const mYM = monthNameToYM(m);
+          const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
           const d = mData[m];
-          if (!d || d[metricKey] === undefined || d[metricKey] === null) return `<td>-</td>`;
+          if (!d || d[metricKey] === undefined || d[metricKey] === null || !inRange) return `<td>-</td>`;
           let val = d[metricKey];
           return `<td>${metric === 'water' ? val.toFixed(1) + '%' : val.toLocaleString(undefined, {maximumFractionDigits:1})}</td>`;
         }).join('');
@@ -4301,8 +4303,10 @@ async function exportGainTableData() {
       const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
       const metricKey = metric === 'water' ? 'water_content' : metric;
       let baseRowVals = allMonths.map(m => {
+        const mYM = monthNameToYM(m);
+        const inRange = (!startDate || mYM >= startDate.substring(0, 7)) && (!endDate || mYM <= endDate.substring(0, 7));
         const d = mData[m];
-        if (!d || d[metricKey] === undefined || d[metricKey] === null) return '';
+        if (!d || d[metricKey] === undefined || d[metricKey] === null || !inRange) return '';
         let val = d[metricKey];
         return metric === 'water' ? val.toFixed(1) : val;
       });
