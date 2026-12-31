@@ -1090,6 +1090,13 @@
               <select id="gainCplxFilter" class="date-input" onchange="renderGainsSection()">
                 <option value="">All Complexes</option>
               </select>
+              <select id="gainWcFilter" class="date-input" onchange="renderGainsSection()" title="Filter by Well Class">
+                <option value="">All Well Classes</option>
+                <option value="GA">GA</option>
+                <option value="OI">OI</option>
+                <option value="WG">WG</option>
+                <option value="WI">WI</option>
+              </select>
               <select id="gainMetricFilter" class="date-input" onchange="renderGainsSection()" title="Select Metric">
                 <option value="oil">Oil (BOPD)</option>
                 <option value="liquid">Liquid (BLPD)</option>
@@ -3499,6 +3506,23 @@ function populateGainComplexDropdown() {
       cplxSel.value = currentVal;
     }
   }
+
+  // Populate Well Class filter for Base Wells
+  const wcSel = document.getElementById('gainWcFilter');
+  if (wcSel && subCatToggle === 'base') {
+    const currentVal = wcSel.value;
+    const wcSet = new Set();
+    dataset.forEach(r => { if (r.well_class) wcSet.add(r.well_class); });
+    wcSel.innerHTML = '<option value="">All Well Classes</option>';
+    Array.from(wcSet).sort().forEach(wc => {
+      const opt = document.createElement('option');
+      opt.value = wc; opt.textContent = wc;
+      wcSel.appendChild(opt);
+    });
+    if (wcSet.has(currentVal)) {
+      wcSel.value = currentVal;
+    }
+  }
 }
 
 let gainCategoryChartInstance = null;
@@ -3510,6 +3534,7 @@ function renderGainsSection() {
   const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
   const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
   const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
+  const wcFilter = document.getElementById('gainWcFilter')?.value || '';
 
   const isGain = (currentGainSection === 'gains');
 
@@ -3623,10 +3648,12 @@ function renderGainsSection() {
     const cx = r.complex || '';
     const well = r.well || '';
     const typ = r.type || '';
+    const wc = r.well_class || '';
     if (cplxFilter && cx !== cplxFilter) return false;
     if (typeFilter && typ !== typeFilter) return false;
+    if (wcFilter && wc !== wcFilter) return false;
     if (searchTxt) {
-      const txt = (well + ' ' + cx + ' ' + (r.well_class || '') + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
+      const txt = (well + ' ' + cx + ' ' + wc + ' ' + (r.test_date || '') + ' ' + (r.reasons || '')).toLowerCase();
       if (!txt.includes(searchTxt)) return false;
     }
 
