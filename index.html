@@ -1050,6 +1050,10 @@
             <div class="kpi-label" id="gainKpiLabel3">Total Gain (BOPD)</div>
             <div class="kpi-value" id="gainKpiTotalVal">0.0 <span class="kpi-unit">BOPD</span></div>
           </div>
+          <div class="kpi" style="border-left: 4px solid #8b5cf6;">
+            <div class="kpi-label" id="gainKpiLabel4">Wells with Gain / Loss</div>
+            <div class="kpi-value" id="gainKpiGainLoss">(0 gain, 0 loss)</div>
+          </div>
         </div>
 
         <div id="catTrendCard" style="margin-bottom: 16px;">
@@ -3704,6 +3708,8 @@ function renderGainsSection() {
   // Update KPIs (using filteredForCharts)
   const wellsCount = filteredForTable.length;
   let totalGainLossVal = 0;
+  let wellsWithGain = 0;
+  let wellsWithLoss = 0;
   const complexTotals = {};
 
   const allMonthsList = gainsLossesRawData.months || ['Apr-26', 'May-26', 'Jun-26', 'Jul-26', 'Aug-26', 'Sep-26', 'Oct-26', 'Nov-26', 'Dec-26', 'Jan-27', 'Feb-27', 'Mar-27'];
@@ -3750,22 +3756,19 @@ function renderGainsSection() {
     });
   } else if (subCatToggle === 'base') {
     filteredForCharts.forEach(r => {
-      let val = 0;
       const mData = r.monthly_data || {};
       const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+
       if (availableInActiveRange.length >= 2) {
         const startVal = mData[availableInActiveRange[0]].oil;
         const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
-        const diff = endVal - startVal;
-        if (isGain && diff > 0) {
-          val = diff;
-        } else if (!isGain && diff < 0) {
-          val = Math.abs(diff);
-        }
+        const variance = endVal - startVal;
+
+        totalGainLossVal += variance;
+
+        if (variance > 0) wellsWithGain++;
+        if (variance < 0) wellsWithLoss++;
       }
-      totalGainLossVal += val;
-      const cx = r.complex || 'Other';
-      complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   }
 
@@ -3778,9 +3781,13 @@ function renderGainsSection() {
     }
   });
 
-  document.getElementById('gainKpiWells').textContent = filteredForCharts.length.toLocaleString();
+  document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
   document.getElementById('gainKpiInitial').textContent = highestCx;
   document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+
+  // Show gain/loss well count for base category
+  const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
+  document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
   document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
 
   // Chart records filtered only by search/type/complex (independent of global start/end date)
