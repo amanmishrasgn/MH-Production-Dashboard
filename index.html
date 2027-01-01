@@ -3661,27 +3661,25 @@ function renderGainsSection() {
       if (!txt.includes(searchTxt)) return false;
     }
 
-    // Base Wells date range: always use top-right global dates
-    if (subCatToggle === 'base') {
-      const mData = r.monthly_data || {};
-      const allMonths = gainsLossesRawData.months || [];
-      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
-      if (validMonths.length >= 2) {
-        const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
-        const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
-
-        const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
-        const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
-        const variance = endVal - startVal;
-        const isGain = variance > 0;
-        const isDecline = variance < 0;
-        const isNoChange = variance === 0;
-
-        if (statusFilter === 'decline' && !isDecline) return false;
-        if (statusFilter === 'gain' && !isGain) return false;
-        if (statusFilter === 'no_change' && !isNoChange) return false;
+    if (tableStartDate || tableEndDate) {
+      if (subCatToggle === 'new') {
+        // Do not filter out New Input wells by put on production date in the table; let all wells show with dash for months outside range
+      } else {
+        const mData = r.monthly_data || {};
+        if (tableStartDate || tableEndDate) {
+          const hasValidMonth = Object.keys(mData).some(mStr => {
+            const mYM = monthNameToYM(mStr);
+            if (!mYM) return false;
+            if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
+            if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
+            return true;
+          });
+          if (!hasValidMonth) return false;
+        }
       }
-    } else if (subCatToggle === 'new') {
+    }
+
+    // Gain vs Decline status filter for Base Wells
     if (subCatToggle === 'base' && statusFilter) {
       const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
       const metricKey = metric === 'water' ? 'water_content' : metric;
@@ -3689,8 +3687,8 @@ function renderGainsSection() {
       const allMonths = gainsLossesRawData.months || [];
       const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
       if (validMonths.length >= 2) {
-        const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
-        const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+        const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
+        const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
 
         const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
         const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
@@ -3757,33 +3755,18 @@ function renderGainsSection() {
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base') {
-    // Base Wells KPIs: derive from same date range & variance logic as Well Records table subtotal
+    // Base Wells KPIs: use filteredForTable (status-filtered: gain/decline/no_change, one record per well)
     const complexVarianceMap = {};
-    let totalGainVal = 0;
-    let totalLossVal = 0;
     filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
-      const validMonths = allMonthsList.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
 
-      // Filter months by top-right date range (drives KPIs)
-      const inRangeMonths = validMonths.filter(m => {
-        const mYM = monthNameToYM(m);
-        return (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) &&
-               (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
-      });
-
-      if (inRangeMonths.length >= 2) {
-        const sMonth = inRangeMonths[0];
-        const eMonth = inRangeMonths[inRangeMonths.length - 1];
-        const startVal = mData[sMonth]?.oil ?? 0;
-        const endVal = mData[eMonth]?.oil ?? 0;
+      if (availableInActiveRange.length >= 2) {
+        const startVal = mData[availableInActiveRange[0]].oil;
+        const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
         const variance = endVal - startVal;
 
-        if (variance > 0) {
-          totalGainVal += variance;
-        } else if (variance < 0) {
-          totalLossVal += Math.abs(variance);
-        }
+        totalGainLossVal += Math.abs(variance);
 
         if (variance > 0) wellsWithGain++;
         if (variance < 0) wellsWithLoss++;
@@ -3805,7 +3788,7 @@ function renderGainsSection() {
 
     document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
-    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
     // Show gain/loss well count for base category
     const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
@@ -3813,23 +3796,23 @@ function renderGainsSection() {
     document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
   }
 
-  // KPI display for new category (base handled above)
-  if (subCatToggle !== 'base') {
-    let highestCx = '—';
-    let maxCxVal = -1;
-    Object.keys(complexTotals).forEach(cx => {
-      if (complexTotals[cx] > maxCxVal) {
-        maxCxVal = complexTotals[cx];
-        highestCx = cx;
-      }
-    });
+  let highestCx = '—';
+  let maxCxVal = -1;
+  Object.keys(complexTotals).forEach(cx => {
+    if (complexTotals[cx] > maxCxVal) {
+      maxCxVal = complexTotals[cx];
+      highestCx = cx;
+    }
+  });
 
-    document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
-    document.getElementById('gainKpiInitial').textContent = highestCx;
-    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
-    document.getElementById('gainKpiGainLoss').textContent = '';
-    document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
-  }
+  document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
+  document.getElementById('gainKpiInitial').textContent = highestCx;
+  document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+
+  // Show gain/loss well count for base category
+  const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
+  document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
+  document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
 
   // Chart records filtered only by search/type/complex (independent of global start/end date)
   const chartRecords = rawRecords.filter(r => {
@@ -4222,10 +4205,10 @@ function renderGainsSection() {
 
       document.getElementById('gainTableCount').textContent = uniqueBaseWells.length.toLocaleString();
 
-      const metricKey = metric === 'water' ? 'water_content' : metric;
-
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
+        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+        const metricKey = metric === 'water' ? 'water_content' : metric;
         let baseMonthTds = allMonths.map(m => {
           const mYM = monthNameToYM(m);
           const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
@@ -4286,6 +4269,8 @@ function renderGainsSection() {
       let sumVariance = 0;
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
+        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+        const metricKey = metric === 'water' ? 'water_content' : metric;
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
 
         // Filter months by date range for both month sums and variance
