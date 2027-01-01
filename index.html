@@ -3799,7 +3799,7 @@ function renderGainsSection() {
       }
     });
 
-    document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
+    document.getElementById('gainKpiWells').textContent = (subCatToggle === 'new' ? filteredForCharts.length : (isGain ? wellsWithGain : wellsWithLoss)).toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
     document.getElementById('gainKpiTotalVal').innerHTML = `${(isGain ? totalGainVal : totalLossVal).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
@@ -3819,7 +3819,7 @@ function renderGainsSection() {
       }
     });
 
-    document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
+    document.getElementById('gainKpiWells').textContent = (subCatToggle === 'new' ? filteredForCharts.length : (isGain ? wellsWithGain : wellsWithLoss)).toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
     document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
