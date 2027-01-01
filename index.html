@@ -4237,8 +4237,8 @@ function renderGainsSection() {
         let variance = 0;
         let dynamicReasons = r.reasons || '-';
         if (validMonths.length >= 2) {
-          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
-          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+          const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
+          const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
           const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
           const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
           variance = endVal - startVal;
