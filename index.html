@@ -3801,7 +3801,7 @@ function renderGainsSection() {
 
     document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
-    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+    document.getElementById('gainKpiTotalVal').innerHTML = `${(isGain ? totalGainVal : totalLossVal).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
     // Show gain/loss well count for base category
     const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain: ${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} BOPD, ${wellsWithLoss} loss: ${totalLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} BOPD)` : '';
