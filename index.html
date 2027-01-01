@@ -3794,26 +3794,7 @@ function renderGainsSection() {
     const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
     document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
     document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
-    return;
   }
-
-  let highestCx = '—';
-  let maxCxVal = -1;
-  Object.keys(complexTotals).forEach(cx => {
-    if (complexTotals[cx] > maxCxVal) {
-      maxCxVal = complexTotals[cx];
-      highestCx = cx;
-    }
-  });
-
-  document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
-  document.getElementById('gainKpiInitial').textContent = highestCx;
-  document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
-
-  // Show gain/loss well count for base category
-  const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
-  document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
-  document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
 
   // Chart records filtered only by search/type/complex (independent of global start/end date)
   const chartRecords = rawRecords.filter(r => {
