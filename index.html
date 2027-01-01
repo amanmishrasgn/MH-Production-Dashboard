@@ -3484,6 +3484,7 @@ async function loadGains() {
 }
 
 function populateGainComplexDropdown() {
+  const subCatToggle = 'new';
   if (!gainsLossesRawData) return;
   const cplxSet = new Set();
 
@@ -3532,6 +3533,7 @@ let gainCategoryChartInstance = null;
 const gainComplexChartInstances = [];
 
 function renderGainsSection() {
+  const subCatToggle = 'new';
   if (!gainsLossesRawData) return;
   const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
   const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
@@ -4333,6 +4335,7 @@ function renderGainsSection() {
 }
 
 async function exportGainTableData() {
+  const subCatToggle = 'new';
   const searchTxt = document.getElementById('gainSearch')?.value.toLowerCase() || '';
   const typeFilter = document.getElementById('gainTypeFilter')?.value || '';
   const cplxFilter = document.getElementById('gainCplxFilter')?.value || '';
