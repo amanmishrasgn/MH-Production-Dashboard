@@ -4322,7 +4322,6 @@ function renderGainsSection() {
         if (!inRange) return `<td>-</td>`;
         return `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`;
       }).join('');
-      if (metricKey === 'water_content') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
       const baseSubTr = document.createElement('tr');
       baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border);";
       baseSubTr.innerHTML = `
