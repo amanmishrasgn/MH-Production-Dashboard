@@ -3757,6 +3757,8 @@ function renderGainsSection() {
   } else if (subCatToggle === 'base') {
     // Base Wells KPIs: derive from same date range & variance logic as Well Records table subtotal
     const complexVarianceMap = {};
+    let totalGainVal = 0;
+    let totalLossVal = 0;
     filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
       const validMonths = allMonthsList.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
@@ -3775,7 +3777,11 @@ function renderGainsSection() {
         const endVal = mData[eMonth]?.oil ?? 0;
         const variance = endVal - startVal;
 
-        totalGainLossVal += Math.abs(variance);
+        if (variance > 0) {
+          totalGainVal += variance;
+        } else if (variance < 0) {
+          totalLossVal += Math.abs(variance);
+        }
 
         if (variance > 0) wellsWithGain++;
         if (variance < 0) wellsWithLoss++;
@@ -3797,7 +3803,7 @@ function renderGainsSection() {
 
     document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
-    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
     // Show gain/loss well count for base category
     const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
