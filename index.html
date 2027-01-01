@@ -3661,25 +3661,27 @@ function renderGainsSection() {
       if (!txt.includes(searchTxt)) return false;
     }
 
-    if (tableStartDate || tableEndDate) {
-      if (subCatToggle === 'new') {
-        // Do not filter out New Input wells by put on production date in the table; let all wells show with dash for months outside range
-      } else {
-        const mData = r.monthly_data || {};
-        if (tableStartDate || tableEndDate) {
-          const hasValidMonth = Object.keys(mData).some(mStr => {
-            const mYM = monthNameToYM(mStr);
-            if (!mYM) return false;
-            if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
-            if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
-            return true;
-          });
-          if (!hasValidMonth) return false;
-        }
-      }
-    }
+    // Base Wells date range: always use top-right global dates
+    if (subCatToggle === 'base') {
+      const mData = r.monthly_data || {};
+      const allMonths = gainsLossesRawData.months || [];
+      const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      if (validMonths.length >= 2) {
+        const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
+        const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
 
-    // Gain vs Decline status filter for Base Wells
+        const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
+        const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
+        const variance = endVal - startVal;
+        const isGain = variance > 0;
+        const isDecline = variance < 0;
+        const isNoChange = variance === 0;
+
+        if (statusFilter === 'decline' && !isDecline) return false;
+        if (statusFilter === 'gain' && !isGain) return false;
+        if (statusFilter === 'no_change' && !isNoChange) return false;
+      }
+    } else if (subCatToggle === 'new') {
     if (subCatToggle === 'base' && statusFilter) {
       const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
       const metricKey = metric === 'water' ? 'water_content' : metric;
@@ -3687,8 +3689,8 @@ function renderGainsSection() {
       const allMonths = gainsLossesRawData.months || [];
       const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
       if (validMonths.length >= 2) {
-        const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
-        const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
+        const sMonth = globalStartDate ? allMonths.find(m => monthNameToYM(m) >= globalStartDate.substring(0, 7)) : validMonths[0];
+        const eMonth = globalEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= globalEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
 
         const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
         const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
