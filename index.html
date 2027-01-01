@@ -3670,8 +3670,8 @@ function renderGainsSection() {
           const hasValidMonth = Object.keys(mData).some(mStr => {
             const mYM = monthNameToYM(mStr);
             if (!mYM) return false;
-            if (tableStartDate && mYM < tableStartDate.substring(0, 7)) return false;
-            if (tableEndDate && mYM > tableEndDate.substring(0, 7)) return false;
+            if (globalStartDate && mYM < globalStartDate.substring(0, 7)) return false;
+            if (globalEndDate && mYM > globalEndDate.substring(0, 7)) return false;
             return true;
           });
           if (!hasValidMonth) return false;
@@ -3761,11 +3761,11 @@ function renderGainsSection() {
       const mData = r.monthly_data || {};
       const validMonths = allMonthsList.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
 
-      // Filter months by table date range
+      // Filter months by top-right date range (drives KPIs)
       const inRangeMonths = validMonths.filter(m => {
         const mYM = monthNameToYM(m);
-        return (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) &&
-               (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
+        return (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) &&
+               (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
       });
 
       if (inRangeMonths.length >= 2) {
