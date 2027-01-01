@@ -4205,10 +4205,11 @@ function renderGainsSection() {
 
       document.getElementById('gainTableCount').textContent = uniqueBaseWells.length.toLocaleString();
 
+      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+      const metricKey = metric === 'water' ? 'water_content' : metric;
+
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
-        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
-        const metricKey = metric === 'water' ? 'water_content' : metric;
         let baseMonthTds = allMonths.map(m => {
           const mYM = monthNameToYM(m);
           const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) && (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
@@ -4269,8 +4270,6 @@ function renderGainsSection() {
       let sumVariance = 0;
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
-        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
-        const metricKey = metric === 'water' ? 'water_content' : metric;
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
 
         // Filter months by date range for both month sums and variance
