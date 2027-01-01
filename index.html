@@ -3755,15 +3755,24 @@ function renderGainsSection() {
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base') {
-    // Base Wells KPIs: use filteredForTable (status-filtered: gain/decline/no_change, one record per well)
+    // Base Wells KPIs: derive from same date range & variance logic as Well Records table subtotal
     const complexVarianceMap = {};
     filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
-      const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      const validMonths = allMonthsList.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
 
-      if (availableInActiveRange.length >= 2) {
-        const startVal = mData[availableInActiveRange[0]].oil;
-        const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
+      // Filter months by table date range
+      const inRangeMonths = validMonths.filter(m => {
+        const mYM = monthNameToYM(m);
+        return (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) &&
+               (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
+      });
+
+      if (inRangeMonths.length >= 2) {
+        const sMonth = inRangeMonths[0];
+        const eMonth = inRangeMonths[inRangeMonths.length - 1];
+        const startVal = mData[sMonth]?.oil ?? 0;
+        const endVal = mData[eMonth]?.oil ?? 0;
         const variance = endVal - startVal;
 
         totalGainLossVal += Math.abs(variance);
