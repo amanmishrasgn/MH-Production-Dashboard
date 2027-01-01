@@ -1050,10 +1050,6 @@
             <div class="kpi-label" id="gainKpiLabel3">Total Gain (BOPD)</div>
             <div class="kpi-value" id="gainKpiTotalVal">0.0 <span class="kpi-unit">BOPD</span></div>
           </div>
-          <div class="kpi" style="border-left: 4px solid #8b5cf6;">
-            <div class="kpi-label" id="gainKpiLabel4">Wells with Gain / Loss</div>
-            <div class="kpi-value" id="gainKpiGainLoss">(0 gain, 0 loss)</div>
-          </div>
         </div>
 
         <div id="catTrendCard" style="margin-bottom: 16px;">
@@ -3803,9 +3799,6 @@ function renderGainsSection() {
     document.getElementById('gainKpiInitial').textContent = highestCx;
     document.getElementById('gainKpiTotalVal').innerHTML = `${(isGain ? totalGainVal : totalLossVal).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
-    // Show gain/loss well count for base category
-    const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain: ${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} BOPD, ${wellsWithLoss} loss: ${totalLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} BOPD)` : '';
-    document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
     document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
   }
 
@@ -3823,9 +3816,6 @@ function renderGainsSection() {
     document.getElementById('gainKpiInitial').textContent = highestCx;
     document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
-    // Show gain/loss well count for base category
-    const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
-    document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
     document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
   }
 
