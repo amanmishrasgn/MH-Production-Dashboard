@@ -3753,18 +3753,31 @@ function renderGainsSection() {
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base') {
-    // Base Wells KPIs: use filteredForTable (status-filtered: gain/decline/no_change, one record per well)
+    // Base Wells KPIs: derive from same date range & variance logic as Well Records table subtotal
     const complexVarianceMap = {};
+    let totalGainVal = 0;
+    let totalLossVal = 0;
     filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
-      const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
+      const validMonths = allMonthsList.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
 
-      if (availableInActiveRange.length >= 2) {
-        const startVal = mData[availableInActiveRange[0]].oil;
-        const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
+      // Filter months by top-right date range (drives KPIs)
+      const inRangeMonths = validMonths.filter(m => {
+        const mYM = monthNameToYM(m);
+        return (!globalStartDate || mYM >= globalStartDate.substring(0, 7)) &&
+               (!globalEndDate || mYM <= globalEndDate.substring(0, 7));
+      });
+
+      if (inRangeMonths.length >= 2) {
+        const startVal = mData[inRangeMonths[0]].oil ?? 0;
+        const endVal = mData[inRangeMonths[inRangeMonths.length - 1]].oil ?? 0;
         const variance = endVal - startVal;
 
-        totalGainLossVal += Math.abs(variance);
+        if (variance > 0) {
+          totalGainVal += variance;
+        } else if (variance < 0) {
+          totalLossVal += Math.abs(variance);
+        }
 
         if (variance > 0) wellsWithGain++;
         if (variance < 0) wellsWithLoss++;
@@ -3786,7 +3799,7 @@ function renderGainsSection() {
 
     document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
     document.getElementById('gainKpiInitial').textContent = highestCx;
-    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
 
     // Show gain/loss well count for base category
     const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
