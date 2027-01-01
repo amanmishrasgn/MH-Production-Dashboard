@@ -4185,7 +4185,7 @@ function renderGainsSection() {
       });
       let monthTotTds = monthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
       const subTr = document.createElement('tr');
-      subTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
+      subTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border);";
       subTr.innerHTML = `
         <td colspan="5" style="text-align: right;">Total / Subtotal:</td>
         <td style="color: var(--oil);">${sumInitGain.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
@@ -4324,7 +4324,7 @@ function renderGainsSection() {
       }).join('');
       if (metricKey === 'water_content') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
       const baseSubTr = document.createElement('tr');
-      baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
+      baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border);";
       baseSubTr.innerHTML = `
         <td colspan="4" style="text-align: right;">Total / Subtotal:</td>
         ${baseMonthTotTds}
