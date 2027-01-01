@@ -3755,8 +3755,8 @@ function renderGainsSection() {
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base') {
-    // Use filteredForTable (one record per well, already filtered by complex/wc/search/date)
-    // filteredForCharts contains multiple records per well (one per month with variance >= 25)
+    // Base Wells KPIs: use filteredForTable (status-filtered: gain/decline/no_change, one record per well)
+    const complexVarianceMap = {};
     filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
       const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
@@ -3766,12 +3766,35 @@ function renderGainsSection() {
         const endVal = mData[availableInActiveRange[availableInActiveRange.length - 1]].oil;
         const variance = endVal - startVal;
 
-        totalGainLossVal += variance;
+        totalGainLossVal += Math.abs(variance);
 
         if (variance > 0) wellsWithGain++;
         if (variance < 0) wellsWithLoss++;
+
+        const cx = r.complex || 'Other';
+        complexVarianceMap[cx] = (complexVarianceMap[cx] || 0) + Math.abs(variance);
       }
     });
+
+    // Highest complex: complex with highest absolute variance sum
+    let highestCx = '—';
+    let maxCxVal = -1;
+    Object.keys(complexVarianceMap).forEach(cx => {
+      if (complexVarianceMap[cx] > maxCxVal) {
+        maxCxVal = complexVarianceMap[cx];
+        highestCx = cx;
+      }
+    });
+
+    document.getElementById('gainKpiWells').textContent = filteredForTable.length.toLocaleString();
+    document.getElementById('gainKpiInitial').textContent = highestCx;
+    document.getElementById('gainKpiTotalVal').innerHTML = `${totalGainLossVal.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})} <span class="kpi-unit">BOPD</span>`;
+
+    // Show gain/loss well count for base category
+    const gainLossLabel = subCatToggle === 'base' ? `(${wellsWithGain} gain, ${wellsWithLoss} loss)` : '';
+    document.getElementById('gainKpiGainLoss').textContent = gainLossLabel;
+    document.getElementById('gainTableCount').textContent = filteredForTable.length.toLocaleString();
+    return;
   }
 
   let highestCx = '—';
@@ -3891,7 +3914,7 @@ function renderGainsSection() {
             const endM = availableInActiveRange[availableInActiveRange.length - 1];
             const mIdx = months.indexOf(endM);
             if (mIdx !== -1) {
-              catTotals['ST'][mIdx] += variance;
+              catTotals['ST'][mIdx] += Math.abs(variance);
             }
           }
         }
@@ -3996,7 +4019,7 @@ function renderGainsSection() {
                 const variance = endVal - startVal;
                 const endM = availableInActiveRange[availableInActiveRange.length - 1];
                 const mIdx = months.indexOf(endM);
-                if (mIdx !== -1) cxMonthly[mIdx] += variance;
+                if (mIdx !== -1) cxMonthly[mIdx] += Math.abs(variance);
               }
             }
           }
