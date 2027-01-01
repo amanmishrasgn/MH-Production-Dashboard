@@ -4282,10 +4282,10 @@ function renderGainsSection() {
       // Subtotal row for Base Wells table — dynamic subtotal respecting date range
       let baseMonthSums = Array(allMonths.length).fill(0);
       let sumVariance = 0;
+      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
+      const metricKey = metric === 'water' ? 'water_content' : metric;
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
-        const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
-        const metricKey = metric === 'water' ? 'water_content' : metric;
         const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
 
         // Filter months by date range for both month sums and variance
