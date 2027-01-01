@@ -3755,7 +3755,9 @@ function renderGainsSection() {
       complexTotals[cx] = (complexTotals[cx] || 0) + val;
     });
   } else if (subCatToggle === 'base') {
-    filteredForCharts.forEach(r => {
+    // Use filteredForTable (one record per well, already filtered by complex/wc/search/date)
+    // filteredForCharts contains multiple records per well (one per month with variance >= 25)
+    filteredForTable.forEach(r => {
       const mData = r.monthly_data || {};
       const availableInActiveRange = activeRangeMonths.filter(m => mData[m] !== undefined && mData[m].oil !== undefined);
 
