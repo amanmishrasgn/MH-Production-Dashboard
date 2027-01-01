@@ -4242,29 +4242,49 @@ function renderGainsSection() {
         tbody.appendChild(tr);
       });
 
-      // Subtotal row for Base Wells table
+      // Subtotal row for Base Wells table — dynamic subtotal respecting date range
       let baseMonthSums = Array(allMonths.length).fill(0);
       let sumVariance = 0;
       uniqueBaseWells.forEach(r => {
         const mData = r.monthly_data || {};
         const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
         const metricKey = metric === 'water' ? 'water_content' : metric;
-        allMonths.forEach((m, idx) => {
-          const d = mData[m];
-          if (d && d[metricKey] !== undefined && d[metricKey] !== null) {
-            baseMonthSums[idx] += d[metricKey];
+        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
+
+        // Filter months by date range for both month sums and variance
+        const inRangeMonths = validMonths.filter(m => {
+          const mYM = monthNameToYM(m);
+          return (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) &&
+                 (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
+        });
+
+        // Month sums: only include date-range-filtered months
+        inRangeMonths.forEach((m, idx) => {
+          const mIdx = allMonths.indexOf(m);
+          if (mIdx !== -1 && mData[m] && mData[m][metricKey] !== undefined && mData[m][metricKey] !== null) {
+            baseMonthSums[mIdx] += mData[m][metricKey];
           }
         });
-        const validMonths = allMonths.filter(m => mData[m] !== undefined && mData[m][metricKey] !== undefined);
-        if (validMonths.length >= 2) {
-          const sMonth = tableStartDate ? allMonths.find(m => monthNameToYM(m) >= tableStartDate.substring(0, 7)) : validMonths[0];
-          const eMonth = tableEndDate ? allMonths.slice().reverse().find(m => monthNameToYM(m) <= tableEndDate.substring(0, 7)) : validMonths[validMonths.length - 1];
-          const startVal = mData[sMonth]?.[metricKey] ?? mData[validMonths[0]]?.[metricKey] ?? 0;
-          const endVal = mData[eMonth]?.[metricKey] ?? mData[validMonths[validMonths.length - 1]]?.[metricKey] ?? 0;
+
+        // Variance: use first and last month within date range
+        if (inRangeMonths.length >= 2) {
+          const sMonth = inRangeMonths[0];
+          const eMonth = inRangeMonths[inRangeMonths.length - 1];
+          const startVal = mData[sMonth]?.[metricKey] ?? 0;
+          const endVal = mData[eMonth]?.[metricKey] ?? 0;
           sumVariance += (endVal - startVal);
+        } else if (inRangeMonths.length === 1) {
+          sumVariance += mData[inRangeMonths[0]]?.[metricKey] ?? 0;
         }
       });
-      let baseMonthTotTds = baseMonthSums.map(s => `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`).join('');
+      let baseMonthTotTds = baseMonthSums.map((s, idx) => {
+        const m = allMonths[idx];
+        const mYM = monthNameToYM(m);
+        const inRange = (!tableStartDate || mYM >= tableStartDate.substring(0, 7)) &&
+                        (!tableEndDate || mYM <= tableEndDate.substring(0, 7));
+        if (!inRange) return `<td>-</td>`;
+        return `<td><b>${s > 0 ? s.toLocaleString(undefined, {maximumFractionDigits:1}) : '-'}</b></td>`;
+      }).join('');
       if (metricKey === 'water_content') baseMonthTotTds = allMonths.map(() => `<td>-</td>`).join('');
       const baseSubTr = document.createElement('tr');
       baseSubTr.style.cssText = "font-weight: 700; background: var(--surface); border-top: 2px solid var(--border); position: sticky; bottom: 0;";
