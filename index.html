@@ -4205,7 +4205,6 @@ function renderGainsSection() {
 
       document.getElementById('gainTableCount').textContent = uniqueBaseWells.length.toLocaleString();
 
-      const metric = document.getElementById('gainMetricFilter')?.value || 'oil';
       const metricKey = metric === 'water' ? 'water_content' : metric;
 
       uniqueBaseWells.forEach(r => {
