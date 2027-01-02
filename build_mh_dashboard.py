@@ -3567,6 +3567,13 @@ def build_losses_sheet(wb, mh_oil_loss, wi_loss, shortfall_remarks, mh_total_wit
                 return "PGC/TG/MIP NA"
             return "Others"
         elif cat == "Process":
+            # PGC/TG/MIP NA takes priority over flare constraints for NQO:
+            # when a PGC unit is unavailable (e.g. "MHN 5th PGC unavailability"),
+            # the loss is due to PGC unavailability, not flare constraints,
+            # even if the remark mentions reducing flaring.
+            if any(kw in tl for kw in ["pgc unavail", "pgc unavailable", "pgc unavailability", "p g c unavail"]):
+                return "PGC/TG/MIP NA"
+
             # Flare constraints - highest priority under Process for any flaring-related remark
             if any(kw in tl for kw in ["avoid flare", "reduce flare", "minimize flare", "minimize flaring", "avoid flaring", "reduce flaring", "flare", "flaring"]):
                 return "Flare constraints"
