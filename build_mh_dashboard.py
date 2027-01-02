@@ -568,56 +568,67 @@ def extract_values(text):
     #   - Second capture group: ([\d]+[.,]?\d*) - the mmscm/mmscmd quantity
     #   - "mmscm?d?" - gas unit (mmscm or mmscmd)
     # ============================================================================
-    m = re.search(
+    # Combined "Oil and Gas Loss" patterns.
+    # When both individual and "total" loss values appear in the same remark,
+    # prefer the TOTAL value. E.g. "Oil loss: 1544 bopd ... Total oil loss: 2053 bbls"
+    # should capture 2053, not 1544.
+    # ============================================================================
+
+    def extract_combined_losses(pattern, text):
+        """Find all combined oil+gas loss matches, preferring ones marked 'total'."""
+        matches = []
+        for m in re.finditer(pattern, text, re.IGNORECASE):
+            start = max(0, m.start() - 30)
+            context = text[start:m.start()].lower()
+            is_total = "total" in context
+            try:
+                oil_val = float(m.group(1).replace(",", ""))
+                gas_val = float(m.group(2).replace(",", "."))
+                matches.append((is_total, oil_val, gas_val))
+            except ValueError:
+                pass
+        if matches:
+            # Prefer total match, otherwise last match
+            total_matches = [m for m in matches if m[0]]
+            if total_matches:
+                return total_matches[-1][1], total_matches[-1][2]
+            return matches[-1][1], matches[-1][2]
+        return None, None
+
+    # Combined "Oil and Gas Loss" pattern
+    oil_val, gas_val = extract_combined_losses(
         r"oil\s*(?:and|&)\s*gas\s*loss\s*[-:,]?\s*([\d,]+\.?\d*)\s*(?:bbls|bbl|bbsl|bopd)\s*(?:\s*(?:and|&|,)\s*)?[-]?\s*([\d]+[.,]?\d*)\s*mmscm?d?",
-        text, re.IGNORECASE
+        text
     )
-    if m:
-        try:
-            out["oil_loss"] = float(m.group(1).replace(",", ""))
-        except ValueError:
-            pass
-        try:
-            out["gas_loss"] = float(m.group(2).replace(",", "."))
-        except ValueError:
-            pass
+    if oil_val is not None:
+        out["oil_loss"] = oil_val
+    if gas_val is not None:
+        out["gas_loss"] = gas_val
+    if oil_val is not None or gas_val is not None:
         return out
 
-    # Special case: "Oil/Gas Loss: X bbls/Y mmscm" or "Oil/Gas loss- X bbls/Y mmscm"
-    # Handles patterns like:
-    #   - "Oil/Gas Loss: 320 bbls/0.048mmscm"
-    #   - "Oil/Gas loss- 15 bbls/0.01 MMSCM"
-    # First number is oil, second is gas
-    m = re.search(
+    # Combined "Oil/Gas Loss: X bbls/Y mmscm" pattern
+    oil_val, gas_val = extract_combined_losses(
         r"oil\s*/\s*gas\s+loss\s*[-:]?\s*([\d,]+\.?\d*)\s*(?:bbls?|bbl|bbsl|bopd)\s*/\s*([\d]+[.,]?\d*)\s*mmscm?d?",
-        text, re.IGNORECASE
+        text
     )
-    if m:
-        try:
-            out["oil_loss"] = float(m.group(1).replace(",", ""))
-        except ValueError:
-            pass
-        try:
-            out["gas_loss"] = float(m.group(2).replace(",", "."))
-        except ValueError:
-            pass
+    if oil_val is not None:
+        out["oil_loss"] = oil_val
+    if gas_val is not None:
+        out["gas_loss"] = gas_val
+    if oil_val is not None or gas_val is not None:
         return out
 
-    # Special case: combined "Oil loss/Gas loss- Xbbls/Ymmscm" phrasing
-    # (e.g. RS-15's "Oil loss/Gas loss- 150 bbls/0.05 mmscm")
-    m = re.search(
+    # Combined "Oil loss/Gas loss- Xbbls/Ymmscm" pattern
+    oil_val, gas_val = extract_combined_losses(
         r"oil\s*loss\s*/\s*gas\s*loss\s*[-:]?\s*([\d,]+\.?\d*)\s*(?:bbls|bbl|bbsl)\s*/\s*([\d]+[.,]?\d*)\s*mmscm",
-        text, re.IGNORECASE
+        text
     )
-    if m:
-        try:
-            out["oil_loss"] = float(m.group(1).replace(",", ""))
-        except ValueError:
-            pass
-        try:
-            out["gas_loss"] = float(m.group(2).replace(",", "."))
-        except ValueError:
-            pass
+    if oil_val is not None:
+        out["oil_loss"] = oil_val
+    if gas_val is not None:
+        out["gas_loss"] = gas_val
+    if oil_val is not None or gas_val is not None:
         return out
 
     # Special case: "Gas loss in SCMD" that needs conversion to MMSCMD
@@ -715,18 +726,37 @@ def extract_values(text):
                 except ValueError:
                     pass
 
+    # Helper: extract oil loss values, preferring "total" over individual values.
+    # When both individual and "total" loss values appear in the same remark,
+    # take the TOTAL (e.g. "oil loss: 1544 bopd ... Total oil loss: 2053 bbls" → 2053).
+    def extract_total_preferred_loss(pattern, text, keyword="total"):
+        """Find all matches; prefer ones whose preceding context contains 'total'."""
+        matches = []
+        for m in re.finditer(pattern, text, re.IGNORECASE):
+            start = max(0, m.start() - 40)
+            context = text[start:m.start()].lower()
+            is_total = keyword in context
+            try:
+                val = float(m.group(1).replace(",", ""))
+                matches.append((is_total, val))
+            except ValueError:
+                pass
+        if matches:
+            total_matches = [m for m in matches if m[0]]
+            if total_matches:
+                return total_matches[-1][1]
+            return matches[-1][1]
+        return None
+
     patterns_loss = {
         "oil_loss": r"[Oo]il\s*[Ll]os{2,3}\s*[:\-]?\s*\(?\s*([\d,]+\.?\d*)\s*\)?",
         "wi_loss": r"(?:WI|Water\s*[Ii]njection)\s*[Ll]os{2,3}\s*[:\-]?\s*\(?\s*([\d,]+\.?\d*)\s*\)?",
     }
     for key, pat in patterns_loss.items():
         if key not in out or out.get(key) is None:
-            m = re.search(pat, text, re.IGNORECASE)
-            if m:
-                try:
-                    out[key] = float(m.group(1).replace(",", ""))
-                except ValueError:
-                    pass
+            val = extract_total_preferred_loss(pat, text)
+            if val is not None:
+                out[key] = val
 
     # Special case: "Oil drop" pattern - treat as oil loss
     # (e.g. "N22#1: Oil drop 127 bbls")
@@ -750,14 +780,18 @@ def extract_values(text):
     # Standalone Gas loss pattern with unit handling (MMSCMD vs SCMD)
     # Must be handled separately after combined oil+gas patterns to avoid conflicts
     if "gas_loss" not in out or out.get("gas_loss") is None:
-        gas_losses = []
+        gas_losses = []  # list of (is_total, value)
         # Try SCMD first (needs conversion to MMSCMD)
         m_scmd = re.findall(r"(?:gas|fg|ag|total\s*(?:gas|fg|ag)?)\s*loss\s*[:\-]?\s*([\d,]+\.?\d*)\s*scmd\b", text, re.IGNORECASE)
         if m_scmd:
             for m in m_scmd:
                 try:
                     scmd_val = float(m.replace(",", ""))
-                    gas_losses.append(round(scmd_val / 1_000_000.0, 6))
+                    # Check context for "total"
+                    mpos = text.find(m)
+                    context = text[max(0, mpos - 40):mpos].lower()
+                    is_total = "total" in context
+                    gas_losses.append((is_total, round(scmd_val / 1_000_000.0, 6)))
                 except ValueError:
                     pass
         # Try MMSCMD, MMSCM, or SCM (no conversion needed)
@@ -765,7 +799,10 @@ def extract_values(text):
         if m_mmscmd:
             for m in m_mmscmd:
                 try:
-                    gas_losses.append(float(m.replace(",", ".")))
+                    mpos = text.find(m)
+                    context = text[max(0, mpos - 40):mpos].lower()
+                    is_total = "total" in context
+                    gas_losses.append((is_total, float(m.replace(",", "."))))
                 except ValueError:
                     pass
         else:
@@ -774,12 +811,19 @@ def extract_values(text):
                 if m_gen:
                     for m in m_gen:
                         try:
-                            gas_losses.append(float(m.replace(",", ".")))
+                            mpos = text.find(m)
+                            context = text[max(0, mpos - 40):mpos].lower()
+                            is_total = "total" in context
+                            gas_losses.append((is_total, float(m.replace(",", "."))))
                         except ValueError:
                             pass
-        # Sum all gas losses found in the remark
+        # Prefer "total" gas loss if available, otherwise sum all individual losses
         if gas_losses:
-            out["gas_loss"] = round(sum(gas_losses), 6)
+            total_gas = [v for is_total, v in gas_losses if is_total]
+            if total_gas:
+                out["gas_loss"] = total_gas[-1]
+            else:
+                out["gas_loss"] = round(sum(v for _, v in gas_losses), 6)
 
     # Gain patterns - check WI gain BEFORE oil gain to avoid conflict
     # Special handling for WI gain to avoid capturing same number as oil gain
